@@ -1,0 +1,4 @@
+framework module mindoodb_ffiFFI {
+    header "mindoodb_ffiFFI.h"
+    export *
+}

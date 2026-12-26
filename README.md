@@ -1,0 +1,53 @@
+# MindooDB for Swift
+
+MindooDB is a database that people share: documents and files that are on the device, work without a connection, and sync with others
+through a server that cannot read them. This package has all of it for iOS and macOS, with its own small library inside. No other
+program has to run on the device, and no account with anybody is needed.
+
+> **Not public yet.** This repository is private and version 0.0.1 is for trying it out. Names may still change. All rights
+> reserved, Mindoo GmbH; there is no licence for apps that are released.
+
+## Add it to an app
+
+iOS 17 or macOS 14, Xcode 16 or later.
+
+- **In Xcode:** File › Add Package Dependencies, `https://github.com/klehmann/mindoodb-sdk-swift`, exact version `0.0.1`. Xcode has to be signed in to a GitHub
+  account that may see this repository (Settings › Accounts).
+- **In a `Package.swift`:**
+
+```swift
+.package(url: "https://github.com/klehmann/mindoodb-sdk-swift", exact: "0.0.1")     // and in the target: .product(name: "MindooDB", package: "mindoodb-sdk-swift")
+```
+
+## First steps
+
+```swift
+import MindooDB
+
+let directory = URL.applicationSupportDirectory.appending(path: "team")
+let team = Tenant.exists(at: directory)
+    ? try await Tenant.open(at: directory, password: password)
+    : try await Tenant.create(at: directory, label: "Our shopping", name: "Anna Smith/Acme", password: password)
+
+let list = team["shopping"]
+try await list.create(["title": "Milk", "done": false])
+for try await items in list.observe(sortBy: ["title"]) { print(items.count) }   // now and after every change
+```
+
+**[The guide](GUIDE.md)** goes on from here: a list in SwiftUI, a second person, sync, search, views, files, drafts.
+
+## The example
+
+`Example/Notes.xcodeproj` is a small notes app in SwiftUI: it makes a tenant, or joins one with an invitation, syncs, and approves other
+devices of the same person. The password is in the keychain. Open the project and run it.
+
+`swift test` runs the tests of this package on a Mac.
+
+## Good to know
+
+- The library adds about 22 MB to an app on the device, about 10 MB to its download.
+- It is a dynamic framework, which Xcode puts into the app by itself. A project that was not made from a template of Xcode needs
+  `@executable_path/Frameworks` in *Runpath Search Paths*.
+- Everything is `async` and does its work on other threads.
+- To find other devices without a server, an app needs two entries in its Info.plist, see
+  [the guide](GUIDE.md#without-a-server-from-device-to-device).

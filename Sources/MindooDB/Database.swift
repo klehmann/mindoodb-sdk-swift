@@ -1,0 +1,319 @@
+import Foundation
+
+/// A document in the result of a query.
+public struct Doc<Fields: Decodable>: Decodable, Identifiable {
+    public let docId: String
+    public let fields: Fields
+    /// In a query for `near`: 1 has the same direction, 0 has nothing to do with it.
+    public let nearness: Double?
+    /// In a query for `Geo.around`: meters to the point.
+    public let distance: Double?
+    /// The documents of `include`, by the names there: a row, `nil` or a list of rows, each with `docId` and `fields`.
+    public let includes: [String: JSON]?
+    /// The numbers of `related`, by the names there.
+    public let related: [String: JSON]?
+    public var id: String { docId }
+}
+extension Doc: Sendable where Fields: Sendable {}
+extension Doc: Equatable where Fields: Equatable {}
+private struct Rows<Fields: Decodable>: Decodable { let rows: [Doc<Fields>] }
+
+public struct Hit: Decodable, Sendable, Identifiable {
+    public let docId: String
+    public let score: Double
+    public var id: String { docId }
+}
+
+/// Documents that changed; see `Database.changedDocuments`.
+public struct ChangedDocuments<Fields: Decodable>: Decodable {
+    public struct Document: Decodable, Identifiable {
+        public let docId: String
+        public let deleted: Bool
+        let at: Double
+        /// Nil if it was deleted, or if its key is not here.
+        public let fields: Fields?
+        public var id: String { docId }
+        public var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    }
+    public let docs: [Document]
+    /// For `since` in the next call.
+    public let next: String
+    /// There are more right now.
+    public let more: Bool
+}
+extension ChangedDocuments: Sendable where Fields: Sendable {}
+extension ChangedDocuments.Document: Sendable where Fields: Sendable {}
+
+/// A file of a document.
+public struct Attachment: Decodable, Sendable, Identifiable {
+    public let attachmentId: String
+    public let fileName: String
+    public let mimeType: String
+    public let size: Int64
+    public var id: String { attachmentId }
+}
+
+/// A change of a document.
+public struct Change: Decodable, Sendable, Identifiable {
+    public let id: String
+    public let kind: String
+    let at: Double
+    /// Empty if the device is not known here.
+    public let by: String
+    public let deleted: Bool
+    public var date: Date { Date(timeIntervalSince1970: at / 1000) }
+}
+public struct History: Decodable, Sendable {
+    public let changes: [Change]
+    /// Where the next page starts.
+    public let next: Int?
+}
+
+/// Documents below categories. `columns` and `filter` are as in `queryView` of the TypeScript variant.
+public struct ViewDesign: Sendable {
+    public var definition: JSON
+    public init(_ definition: JSON) { self.definition = definition }
+}
+/// Which rows of a view.
+public struct ViewPage: Encodable, Sendable {
+    /// The categories somebody opened, or with `allOpen` those they closed.
+    public var toggled: Set<ViewRow.Entry>
+    public var allOpen: Bool
+    /// Only what is below this category.
+    public var category: String?
+    /// `next` of the page before.
+    public var after: String?
+    public var count: Int
+    public init(toggled: Set<ViewRow.Entry> = [], allOpen: Bool = false, category: String? = nil, after: String? = nil, count: Int = 50) {
+        (self.toggled, self.allOpen, self.category, self.after, self.count) = (toggled, allOpen, category, after, count)
+    }
+}
+public struct ViewRow: Decodable, Sendable, Identifiable {
+    public struct Entry: Codable, Hashable, Sendable { let origin: String; let id: String }
+    let origin: String
+    /// Of the document, or of the category.
+    public let id: String
+    public let isCategory: Bool
+    public let isOpen: Bool
+    public let level: Int
+    /// Such as `2.1.4`
+    public let place: String
+    /// Of a category.
+    public let value: JSON?
+    public let values: [String: JSON]
+    public let totals: [String: Double]?
+    public let children: Int
+    public let descendants: Int
+    /// For `toggled`.
+    public var entry: Entry { Entry(origin: origin, id: id) }
+}
+public struct ViewRows: Decodable, Sendable {
+    public let rows: [ViewRow]
+    public let next: String?
+}
+
+/// A file that is open. It stays as it is now, whatever happens to its document.
+public struct ReadableFile: @unchecked Sendable {
+    /// The generated interface, whose calls wait: for players that read on a thread of their own.
+    public let core: FileReader
+    public var size: Int64 { Int64(core.size()) }
+
+    /// At most `count` bytes from `start` on: fewer at the end of the file, none behind it.
+    public func read(at start: Int64, count: Int) async throws -> Data {
+        try await inBackground { try core.read(start: UInt64(max(0, start)), length: UInt64(max(0, count))) }
+    }
+    /// The rest of the file from `start` on, read as fast as somebody takes the pieces.
+    public func pieces(from start: Int64 = 0) -> AsyncThrowingStream<Data, Error> {
+        let place = Place(start)
+        return AsyncThrowingStream {
+            let piece = try await read(at: place.next, count: 256 * 1024)
+            place.next += Int64(piece.count)
+            return piece.isEmpty ? nil : piece
+        }
+    }
+    private final class Place: @unchecked Sendable {
+        var next: Int64
+        init(_ start: Int64) { next = max(0, start) }
+    }
+}
+
+/// Bytes that come one by one, such as those of `URLSession`, in pieces for `addFile`.
+public struct Pieces<Bytes: AsyncSequence>: AsyncSequence where Bytes.Element == UInt8 {
+    public typealias Element = Data
+    let bytes: Bytes
+    public struct AsyncIterator: AsyncIteratorProtocol {
+        var bytes: Bytes.AsyncIterator
+        public mutating func next() async throws -> Data? {
+            var piece = Data()
+            while piece.count < 256 * 1024, let byte = try await bytes.next() { piece.append(byte) }
+            return piece.isEmpty ? nil : piece
+        }
+    }
+    public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(bytes: bytes.makeAsyncIterator()) }
+}
+extension AsyncSequence where Element == UInt8 {
+    public func inPieces() -> Pieces<Self> { Pieces(bytes: self) }
+}
+
+/// One database of a tenant.
+public struct Database: @unchecked Sendable {
+    let core: Mindoo
+    public let name: String
+
+    // MARK: Documents
+
+    /// Returns the id of the new document.
+    @discardableResult
+    public func create(_ fields: some Encodable & Sendable) async throws -> String {
+        try await inBackground { try core.createDoc(db: name, fields: write(fields)) }
+    }
+    @discardableResult
+    public func create(_ fields: JSON) async throws -> String {
+        try await inBackground { try core.createDoc(db: name, fields: write(fields)) }
+    }
+    /// Nil if there is no such document.
+    public func document<T: Decodable>(_ id: String, as type: T.Type = JSON.self) async throws -> T? {
+        try await inBackground { try core.doc(db: name, id: id).map { try read($0) } }
+    }
+    /// Sets these fields and leaves the others alone. `null` takes one away.
+    public func update(_ id: String, _ fields: JSON) async throws {
+        try await inBackground { try core.updateDoc(db: name, id: id, fields: write(fields)) }
+    }
+    public func update(_ id: String, _ fields: some Encodable & Sendable) async throws {
+        try await inBackground { try core.updateDoc(db: name, id: id, fields: write(fields)) }
+    }
+    /// Changes in the format of `applyDocumentUpdate` of the TypeScript variant. `edit` is easier.
+    public func change(_ id: String, _ update: JSON) async throws {
+        try await inBackground { try core.changeDoc(db: name, id: id, update: write(update)) }
+    }
+    public func delete(_ id: String) async throws { try await inBackground { try core.deleteDoc(db: name, id: id) } }
+    public func undelete(_ id: String) async throws { try await inBackground { try core.undeleteDoc(db: name, id: id) } }
+
+    // MARK: Queries
+
+    /// As `queryDocuments` of the TypeScript variant, with `filter`, `sortBy`, `limit`, `include`,
+    /// `related` and `text`.
+    public func query<T: Decodable>(_ query: JSON, as type: T.Type = JSON.self) async throws -> [Doc<T>] {
+        try await inBackground { (try read(core.query(db: name, query: write(query))) as Rows<T>).rows }
+    }
+    /// The result now and after every change, for a list on the screen.
+    public func observe<T: Decodable & Sendable>(_ query: JSON, as type: T.Type = JSON.self) -> AsyncThrowingStream<[Doc<T>], Error> {
+        following({ try core.watchQuery(db: name, query: write(query), listener: $0) }) { try await self.query(query, as: type) }
+    }
+    /// Something changed, here or by a sync.
+    public var changes: AsyncThrowingStream<Void, Error> { MindooDB.changes { try core.watch(db: name, listener: $0) } }
+    /// The documents that changed since the last time, each once and as it is now, to keep something else up
+    /// to date, such as a search index of the system or a server of your own. Keep `next` for the next time;
+    /// it is only good for the database on this device. Without `since` all documents come.
+    public func changedDocuments<Fields: Decodable & Sendable>(since: String? = nil, limit: Int = 200, as: Fields.Type = JSON.self)
+        async throws -> ChangedDocuments<Fields> {
+        try await inBackground { try read(core.changesSince(db: name, after: since, limit: UInt32(clamping: limit))) }
+    }
+    /// Totals by groups.
+    public func aggregate(_ query: JSON) async throws -> JSON {
+        try await inBackground { try read(core.aggregate(db: name, query: write(query))) }
+    }
+    /// A page of a view. Its rows stay on this device, so the next time only reads what changed. Views that
+    /// nobody asks for any more go by themselves.
+    public func view(_ design: ViewDesign, page: ViewPage = ViewPage()) async throws -> ViewRows {
+        try await inBackground { try read(core.view(db: name, design: write(design.definition), page: write(page))) }
+    }
+    /// The page now and after every change, for a list on the screen.
+    public func observeView(_ design: ViewDesign, page: ViewPage = ViewPage()) -> AsyncThrowingStream<ViewRows, Error> {
+        following({ try core.watchView(db: name, design: write(design.definition), listener: $0) }) {
+            try await view(design, page: page)
+        }
+    }
+    /// Fields inside of others that queries can ask for on this device, such as `address.city`; the others
+    /// are always there. `indexes` make queries fast in databases with very many documents, each for an order
+    /// or for places: `[["state", "date"], ["lat", "lng"]]`. To be said at each start.
+    public func enableQueries(in fields: [String] = [], indexes: [[String]] = []) async throws {
+        let config: JSON = ["include": .array(fields.map(JSON.string)), "indexes": .array(indexes.map { .array($0.map(JSON.string)) })]
+        try await inBackground { try core.setFields(db: name, config: write(config)) }
+    }
+    /// Which fields can be searched on this device; none stands for all. To be said at each start.
+    /// `vectors` are fields for `Near`. Without others only these are searched.
+    public func enableSearch(in fields: [String] = [], vectors: [String] = []) async throws {
+        let config: JSON = ["include": .array(fields.map(JSON.string)), "vectors": .array(vectors.map(JSON.string))]
+        try await inBackground { try core.setSearch(db: name, config: write(config)) }
+    }
+    /// The best documents first.
+    public func search(_ words: String, limit: Int = 50) async throws -> [Hit] {
+        try await inBackground { try read(core.search(db: name, words: words, limit: UInt32(clamping: limit))) }
+    }
+
+    // MARK: History
+
+    /// Changes of a document, the oldest first.
+    public func history(of id: String, from: Int = 0, limit: Int = 50) async throws -> History {
+        try await inBackground { try read(core.history(db: name, id: id, from: UInt32(clamping: from), limit: UInt32(clamping: limit))) }
+    }
+    public func document<T: Decodable>(_ id: String, after change: Change, as type: T.Type = JSON.self) async throws -> T? {
+        try await inBackground { try core.docAfter(db: name, id: id, change: change.id).map { try read($0) } }
+    }
+    /// The document reads as it did after a change. What came in between stays in its history.
+    public func restore(_ id: String, to change: Change) async throws {
+        try await inBackground { try core.restoreDoc(db: name, id: id, change: change.id) }
+    }
+
+    // MARK: Files
+
+    public func files(of id: String) async throws -> [Attachment] {
+        try await inBackground { try read(core.files(db: name, id: id)) }
+    }
+    /// Of any size. Returns the id of the file.
+    @discardableResult
+    public func addFile(to id: String, from file: URL, name fileName: String? = nil, mimeType: String) async throws -> String {
+        try await inBackground {
+            try core.addFileFrom(db: name, id: id, name: fileName ?? file.lastPathComponent, mimeType: mimeType, path: file.path)
+        }
+    }
+    @discardableResult
+    public func addFile(to id: String, _ data: Data, name fileName: String, mimeType: String) async throws -> String {
+        try await inBackground { try core.addFile(db: name, id: id, name: fileName, mimeType: mimeType, bytes: data) }
+    }
+    public func data(of file: String, in id: String) async throws -> Data {
+        try await inBackground { try core.file(db: name, id: id, file: file) }
+    }
+    public func data(of file: String, in id: String, range: Range<Int64>) async throws -> Data {
+        try await inBackground {
+            try core.fileRange(db: name, id: id, file: file, start: UInt64(range.lowerBound), end: UInt64(range.upperBound))
+        }
+    }
+    /// For reading here and there, or piece by piece.
+    public func open(_ file: String, of id: String) async throws -> ReadableFile {
+        try await inBackground { ReadableFile(core: try core.openFile(db: name, id: id, file: file)) }
+    }
+    /// Adds a file that comes piece by piece, from a camera or the network. If `pieces` breaks off,
+    /// nothing of it stays.
+    @discardableResult
+    public func addFile<S: AsyncSequence>(to id: String, from pieces: S, name fileName: String, mimeType: String) async throws -> String
+        where S.Element == Data {
+        try await upload(pieces) { try core.writeFile(db: name, id: id, name: fileName, mimeType: mimeType) }
+    }
+    /// More at the end of a file. There is no other way to change one: add the new version and
+    /// remove the old.
+    public func append<S: AsyncSequence>(to file: String, of id: String, from pieces: S) async throws where S.Element == Data {
+        try await upload(pieces) { try core.appendFile(db: name, id: id, file: file) }
+    }
+    @discardableResult
+    private func upload<S: AsyncSequence>(_ pieces: S, _ start: @escaping () throws -> FileWriter) async throws -> String
+        where S.Element == Data {
+        let writer = try await inBackground(start)
+        do {
+            // Waits for the disk, so nothing piles up.
+            for try await piece in pieces { try await inBackground { try writer.write(bytes: piece) } }
+            try Task.checkCancellation()
+        } catch {
+            try? await inBackground { writer.cancel() }
+            throw error
+        }
+        return try await inBackground { try writer.finish() }
+    }
+    public func save(_ file: String, of id: String, to url: URL) async throws {
+        try await inBackground { try core.saveFile(db: name, id: id, file: file, path: url.path) }
+    }
+    public func removeFile(_ file: String, from id: String) async throws {
+        try await inBackground { try core.removeFile(db: name, id: id, file: file) }
+    }
+}

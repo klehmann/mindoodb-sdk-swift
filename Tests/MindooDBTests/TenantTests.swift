@@ -1,0 +1,306 @@
+import Foundation
+import MindooDB
+import Testing
+
+private struct Person: Codable, Sendable, Equatable {
+    var name: String
+    var country: String
+    var age: Int
+}
+private func directory() -> URL {
+    FileManager.default.temporaryDirectory.appending(path: "mindoodb-\(UUID().uuidString)")
+}
+
+@Test func everythingOnOneDevice() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    #expect(!Tenant.exists(at: dir))
+    let team = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")
+    #expect(Tenant.exists(at: dir) && team.id.count == 24 && team.isAdmin && team.server == nil)
+    #expect(try await team.label() == "Our team")
+    await #expect(throws: MindooError.self) { try await Tenant.create(at: directory(), label: "x", name: "cn=anna", password: "secret") }
+    let people = team["people"]
+    let ada = try await people.create(Person(name: "Ada", country: "Spain", age: 36))
+    try await people.create(["name": "Ben", "country": "Spain", "age": 40])
+    try await people.create(["name": "Cleo", "country": "France", "age": 39])
+    #expect(try await people.document(ada, as: Person.self) == Person(name: "Ada", country: "Spain", age: 36))
+    #expect(try await people.document("nobody") == nil)
+
+    let byName: JSON = ["sortBy": [["field": "name"]], "fields": ["name", "country", "age"]]
+    #expect(try await people.query(byName, as: Person.self).map(\.fields.name) == ["Ada", "Ben", "Cleo"])
+    await #expect(throws: MindooError.self) { try await people.query(["filter": ["no": "expression"]]) }
+
+    let grown: Filter = .field("age") > 36 && (.field("country") == "Spain" || .field("name").contains("cl"))
+    #expect(try await people.query(where: grown, sortBy: [.descending("age")], limit: 5, as: Person.self).map(\.fields.name) == ["Ben", "Cleo"])
+    #expect(try await people.query(where: !grown, sortBy: ["name"]).map(\.docId) == [ada])
+    #expect(try await people.query(where: .field("name").isOne(of: "Ada", "Eve")).count == 1)
+    #expect(try await people.query().count == 3)
+
+    // A list on the screen.
+    var seen = people.observe(byName, as: Person.self).makeAsyncIterator()
+    #expect(try await seen.next()?.count == 3)
+    try await people.update(ada, ["name": "Zoe"])
+    var names = try await seen.next()?.map(\.fields.name)
+    // The first change may be one that the first result had already.
+    if names?.last != "Zoe" { names = try await seen.next()?.map(\.fields.name) }
+    #expect(names == ["Ben", "Cleo", "Zoe"])
+
+    let design = ViewDesign(["columns": [["name": "country", "isCategory": true, "sorting": "ascending"], ["name": "name", "sorting": "ascending"],
+                                         ["name": "age", "totalMode": "sum"]]])
+    let closed = try await people.view(design)
+    #expect(closed.rows.map { $0.value?.string } == ["France", "Spain"] && closed.next == nil)
+    #expect(closed.rows[1].totals?["age"] == 76)
+    let open = try await people.view(design, page: ViewPage(toggled: [closed.rows[1].entry]))
+    #expect(open.rows.map(\.place) == ["1", "2", "2.1", "2.2"] && open.rows[1].isOpen)
+
+    // The same for a view.
+    var page = people.observeView(design).makeAsyncIterator()
+    #expect(try await page.next()?.rows.count == 2)
+    let dora = try await people.create(["name": "Dora", "country": "Peru", "age": 1])
+    var shown = try await page.next()?.rows
+    if shown?.count != 3 { shown = try await page.next()?.rows }
+    #expect(shown?.count == 3)
+    try await people.delete(dora)
+
+    try await people.enableSearch(in: ["name"])
+    #expect(try await people.search("zo").map(\.docId) == [ada])
+    let history = try await people.history(of: ada)
+    let first = try #require(history.changes.dropLast().last)
+    #expect(first.by == "cn=anna/o=team" && abs(first.date.timeIntervalSinceNow) < 60)
+    try await people.restore(ada, to: first)
+    #expect(try await people.document(ada, as: Person.self)?.name == "Ada")
+
+    let file = try await people.addFile(to: ada, Data("hello".utf8), name: "a.txt", mimeType: "text/plain")
+    #expect(try await people.files(of: ada).map(\.fileName) == ["a.txt"])
+    #expect(try await people.data(of: file, in: ada, range: 1..<3) == Data("el".utf8))
+    let copy = dir.appending(path: "copy.txt")
+    try await people.save(file, of: ada, to: copy)
+    #expect(try String(contentsOf: copy, encoding: .utf8) == "hello")
+    try await team.pause()
+}
+
+@Test func wrongPassword() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    _ = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret", storage: .files)
+    await #expect(throws: MindooError.self) { try await Tenant.open(at: dir, password: "wrong") }
+    _ = try await Tenant.open(at: dir, password: "secret")
+    await #expect(throws: MindooError.self) { try await Tenant.askToJoin(at: directory(), link: "nonsense", name: "x", password: "y", device: "z") }
+}
+
+@Test func filesInPieces() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let films = try await Tenant.create(at: dir, label: "Films", name: "Anna Smith/Acme", password: "secret")["films"]
+    let film = try await films.create(["title": "Sea"])
+    let all = Data((0..<900_000).map { UInt8(truncatingIfNeeded: $0 * 7 / 5) })
+    func camera(_ part: Range<Int>, breaks: Bool = false) -> AsyncThrowingStream<Data, Error> {
+        AsyncThrowingStream { stream in
+            for at in stride(from: part.lowerBound, to: part.upperBound, by: 50_000) { stream.yield(all[at..<min(at + 50_000, part.upperBound)]) }
+            stream.finish(throwing: breaks ? CancellationError() : nil)
+        }
+    }
+    let id = try await films.addFile(to: film, from: camera(0..<700_000), name: "sea.mov", mimeType: "video/quicktime")
+    try await films.append(to: id, of: film, from: camera(700_000..<900_000))
+    await #expect(throws: CancellationError.self) {
+        try await films.addFile(to: film, from: camera(0..<700_000, breaks: true), name: "half.mov", mimeType: "video/quicktime")
+    }
+    #expect(try await films.files(of: film).map(\.fileName) == ["sea.mov"])
+
+    let disk = dir.appending(path: "one")
+    try all.write(to: disk)
+    let same = try await films.addFile(to: film, from: disk.resourceBytes.inPieces(), name: "same.mov", mimeType: "video/quicktime")
+    #expect(try await films.data(of: same, in: film) == all)
+
+    let file = try await films.open(id, of: film)
+    #expect(file.size == 900_000)
+    #expect(try await file.read(at: 262_100, count: 100) == all[262_100..<262_200])
+    #expect(try await file.read(at: 899_990, count: 100).count == 10)
+    #expect(try await file.read(at: 900_000, count: 1).isEmpty)
+    var rest = Data()
+    for try await piece in file.pieces(from: 100_000) { rest += piece }
+    #expect(rest == all[100_000...])
+}
+
+private struct Film: Codable, Sendable {
+    enum State: String, Codable { case planned, seen }
+    var title: String
+    @Atomic var state = State.planned
+    @Atomic var code: String?
+    @Counter var likes = 0
+    var released: Date
+    var cover: Data?
+}
+@Test func kindsOfValues() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let films = try await Tenant.create(at: dir, label: "Films", name: "Anna Smith/Acme", password: "secret")["films"]
+    let day = Date(timeIntervalSince1970: 1_800_000_000.123)
+    let id = try await films.create(Film(title: "Sea", likes: 2, released: day, cover: Data([1, 255])))
+    let film = try #require(await films.document(id, as: Film.self))
+    #expect(film.state == .planned && film.code == nil && film.likes == 2 && film.cover == Data([1, 255]))
+    #expect(abs(film.released.timeIntervalSince(day)) < 0.001)
+    #expect(try await films.query(where: .field("released") == .date(day), as: Film.self).map(\.fields.likes) == [2])
+    let bare = try await films.create(["title": "Sky", "released": .date(day)])
+    #expect(try await films.document(bare, as: JSON.self)?["released"]?.date == film.released)
+    try await films.update(bare, ["state": .atomic("seen")])
+    let other = try #require(await films.document(bare, as: Film.self))
+    #expect(other.state == .seen && other.likes == 0 && other.cover == nil)
+
+    let seen = try #require(await films.text("title", of: id))
+    try await films.edit(id) {
+        $0.set(["cast", "lead"], "Eva")
+        $0.set("released", Date(timeIntervalSince1970: 0))
+        $0.add(3, to: "likes")
+        $0.append("blue", "green", to: "tags")
+        $0.insert("red", at: 0, in: "tags")
+        $0.removeItems(1..<2, from: "tags")
+        $0.write("The Sea", to: "title")
+        $0.write([.text("A "), .text("great", marks: ["bold": true]), .text(" film")], to: "review")
+        $0.remove("cover")
+    }
+    try await films.edit(id, since: seen) { $0.write("Sea and Sky", to: "title") }
+    let json = try #require(await films.document(id))
+    #expect(json["title"] == "The Sea and Sky" && json["likes"] == 5 && json["tags"] == ["red", "green"] && json["cover"] == nil)
+    #expect(json["cast"]?["lead"] == "Eva" && json["released"]?.date == Date(timeIntervalSince1970: 0))
+    try await films.edit(id) { $0.replaceText(NSRange(location: 0, length: 1), with: "One", in: "review"); $0.format(NSRange(location: 0, length: 3), as: ["em": true], in: "review") }
+    let review = try #require(await films.text("review", of: id))
+    #expect(review.string == "One great film")
+    #expect(review.spans == [.text("One", marks: ["em": true]), .text(" "), .text("great", marks: ["bold": true]), .text(" film")])
+    #expect(try await films.text("title", of: "nobody") == nil)
+    await #expect(throws: EncodingError.self) { try await films.edit(id) { $0.set("likes", Double.nan) } }
+}
+
+private let invitation = ProcessInfo.processInfo.environment["MINDOODB_LINK"]
+
+/// With a server: `cargo run --release -p mdb-server --example team -- DIR` prints a link and lets everyone in.
+@MainActor private func join(_ name: String, at dir: URL) async throws -> Tenant {
+    _ = try await Tenant.askToJoin(at: dir, link: invitation!, name: "\(name) \(UUID().uuidString)/Acme", password: "secret", device: "Mac")
+    for _ in 0..<10 {
+        if let team = try await Tenant.enter(at: dir, password: "secret") { return team }
+        try await Task.sleep(for: .seconds(3))
+    }
+    throw CancellationError()
+}
+@Test(.enabled(if: invitation != nil)) @MainActor func joiningAndSyncing() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let eva = try await join("Eva", at: dir.appending(path: "eva"))
+    var steps: [SyncProgress] = []
+    let result = try await eva.sync("notes") { steps.append($0) }
+    #expect(result.received > 0 && !result.cancelled && steps.last?.fraction == 1)
+    #expect(steps.map(\.fraction) == steps.map(\.fraction).sorted())
+    #expect(try await !eva["notes"].query([:]).isEmpty)
+    let cancelled = Task { try await eva.sync() }
+    cancelled.cancel()
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
+    try await eva.sync()
+
+    // Without the server.
+    let ben = try await join("Ben", at: dir.appending(path: "ben"))
+    try await eva.startDirect(.machine, label: "Eva's Mac")
+    try await ben.startDirect(.machine, label: "Ben's Mac")
+    #expect(eva.isDirect)
+    for team in [eva, ben, eva] { try await team.sync("notes") }
+    let id = try await eva["notes"].create(["title": "Directly"])
+    var found: Device?
+    for _ in 0..<100 where found == nil {
+        found = try await ben.devices().first { $0.label == "Eva's Mac" && $0.isNearby }
+        if found == nil { try await Task.sleep(for: .milliseconds(100)) }
+    }
+    let device = try #require(found)
+    #expect(device.name.hasPrefix("cn=Eva") && !device.isMine)
+    #expect(try await ben.sync(with: device, "notes").received == 1)
+    #expect(try await ben["notes"].document(id)?["title"] == "Directly")
+    try await eva.stopDirect()
+    await #expect(throws: MindooError.self) { try await ben.sync(with: device) }
+    try await ben.stopDirect()
+}
+
+@Test func drafts() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let team = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")
+    let films = team["films"]
+    let alien = try await films.create(["title": "Alien", "year": 1979])
+    let cats = try await films.create(["title": "Cats"])
+    let draft = try await team.createDraft(label: "Clean up")
+    #expect(draft.label == "Clean up" && abs(draft.created.timeIntervalSinceNow) < 60)
+    let new = draft["films"]
+    try await new.update(alien, ["title": "Aliens"])
+    try await new.delete(cats)
+    try await new.create(["title": "Dune"])
+    func titles(_ db: Database) async throws -> [String?] { try await db.query(sortBy: ["title"]).map { $0.fields["title"]?.string } }
+    #expect(try await titles(new) == ["Aliens", "Dune"])
+    #expect(try await titles(films) == ["Alien", "Cats"])
+    let before = try await films.changedDocuments(limit: 1)
+    #expect(before.docs.count == 1 && before.more)
+    let rest = try await films.changedDocuments(since: before.next)
+    #expect(rest.docs.map(\.id) == [cats] && rest.docs[0].fields?["title"] == "Cats" && !rest.more)
+    let changes = try await draft.changes()
+    #expect(changes.map(\.name) == ["films"] && changes[0].created == 1 && changes[0].changed == 1 && changes[0].deleted == 1)
+    #expect(changes[0].docs.first?.id == alien && changes[0].docs.first?.kind == .changed)
+    let difference = try await draft.difference(of: alien, in: "films")
+    #expect(difference.fields.map(\.field) == ["title"] && difference.fields[0].before == "Alien" && difference.fields[0].after == "Aliens")
+    #expect(try await draft.commit("films", documents: [alien]) == false)
+    try await draft.discard("films", documents: [cats])
+    #expect(try await team.drafts().map(\.id) == [draft.id])
+    #expect(try await draft.commit())
+    #expect(try await titles(films) == ["Aliens", "Cats", "Dune"])
+    #expect(try await team.drafts().isEmpty)
+    #expect(try await films.changedDocuments(since: rest.next).docs.count == 2)
+    await #expect(throws: MindooError.self) { try await new.query() }
+}
+
+@Test func vectors() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let films = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")["films"]
+    try await films.create(["title": "Cat", "year": 1990, "meaning": .vector([1, 0, 0.1])])
+    try await films.create(["title": "Dog", "year": 2000, "meaning": .vector([1, 0.8, 0])])
+    try await films.create(["title": "Car", "year": 2010, "meaning": .vector([0, 1, 0])])
+    try await films.enableSearch(vectors: ["meaning"])
+    let near = Near("meaning", to: [1, 0, 0], limit: 2)
+    let found = try await films.query(near: near)
+    #expect(found.map { $0.fields["title"]?.string } == ["Cat", "Dog"] && abs((found[0].nearness ?? 0) - 0.995) < 0.01)
+    #expect(try await films.query(where: .field("year") > 1995, near: near).map { $0.fields["title"]?.string } == ["Dog", "Car"])
+    #expect(try await films.query(sortBy: ["title"], near: near).map { $0.fields["title"]?.string } == ["Cat", "Dog"])
+}
+
+@Test func places() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let sites = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")["sites"]
+    try await sites.create(["title": "Tower", "lat": 52.5208, "lng": 13.4094])
+    try await sites.create(["title": "Gate", "lat": 52.5163, "lng": 13.3777, "year": 1791])
+    try await sites.create(["title": "Lagoon", "at": ["y": -17.8, "x": 179.9]])
+    func titles(_ docs: [Doc<JSON>]) -> [String?] { docs.map { $0.fields["title"]?.string } }
+    let near = try await sites.query(geo: .around(52.52, 13.405, radius: 1000))
+    #expect(titles(near) == ["Tower"] && abs((near[0].distance ?? 0) - 311) < 5)
+    #expect(titles(try await sites.query(geo: .around(52.52, 13.405))) == ["Tower", "Gate"])
+    #expect(titles(try await sites.query(where: .field("year").exists, sortBy: [.distance], geo: .around(52.52, 13.405))) == ["Gate"])
+    try await sites.enableQueries(in: ["at.y", "at.x"], indexes: [["lat", "lng"]])
+    #expect(titles(try await sites.query(where: .field("at.y").exists)) == ["Lagoon"])
+    #expect(titles(try await sites.query(geo: .around(52.52, 13.405, radius: 1000))) == ["Tower"])
+    let map = Geo.within(south: -20, west: 170, north: 0, east: -170).fields(lat: "at.y", lng: "at.x")
+    #expect(titles(try await sites.query(geo: map)) == ["Lagoon"])
+}
+
+@Test func documentsThatBelongTogether() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let team = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")
+    let invoices = team["invoices"]
+    let acme = try await team["customers"].create(["name": "Acme"])
+    let invoice = try await invoices.create(["total": 120, "customer": .string(acme)])
+    try await invoices.create(["invoice": .string(invoice), "amount": 80])
+    let related: [String: JSON] = [
+        "include": ["customer": ["db": "customers", "cardinality": "one", "localKey": "customer"],
+                    "lines": ["cardinality": "many", "filter": "v.eq(v.field('invoice'), v.parentDocId())"]],
+        "related": ["sum": ["filter": "v.eq(v.field('invoice'), v.parentDocId())", "totals": ["open": ["op": "sum", "field": "amount"]]]],
+    ]
+    let found = try await invoices.query(where: .field("total") > 100, more: related)
+    #expect(found.first?.includes?["customer"]?["fields"]?["name"]?.string == "Acme")
+    #expect(found.first?.includes?["lines"]?[0]?["fields"]?["amount"]?.number == 80)
+    #expect(found.first?.related?["sum"]?["totals"]?["open"]?.number == 80)
+}

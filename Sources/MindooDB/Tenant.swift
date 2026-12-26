@@ -1,0 +1,162 @@
+import Foundation
+
+private let queue = DispatchQueue(label: "mindoodb", qos: .userInitiated, attributes: .concurrent)
+
+/// The library waits for the disk and the network, so its calls run on threads of their own.
+func inBackground<T>(_ work: @escaping () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { done in
+        queue.async { done.resume(with: Result(catching: work)) }
+    }
+}
+/// `changed` comes on any thread and must not wait.
+private final class Listener: ChangeListener, @unchecked Sendable {
+    let tell: @Sendable () -> Void
+    init(_ tell: @escaping @Sendable () -> Void) { self.tell = tell }
+    func changed() { tell() }
+}
+private final class Progress: SyncListener {
+    let tell: @MainActor @Sendable (SyncProgress) -> Void
+    init(_ tell: @escaping @MainActor @Sendable (SyncProgress) -> Void) { self.tell = tell }
+    func progressed(progress: SyncProgress) {
+        // In this order, which a `Task` for each would not promise.
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.tell(progress) } }
+    }
+}
+/// Changes that come faster than they are looked at count as one. With `andNow` there is also one
+/// at the beginning, after which none is missed.
+func changes(andNow: Bool = false, _ start: @escaping (ChangeListener) throws -> AnyObject) -> AsyncThrowingStream<Void, Error> {
+    AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { stream in
+        queue.async {
+            do {
+                let subscription = try start(Listener { stream.yield() })
+                stream.onTermination = { _ in withExtendedLifetime(subscription) {} }
+                if andNow { stream.yield() }
+            } catch {
+                stream.finish(throwing: error)
+            }
+        }
+    }
+}
+
+/// What `read` returns, now and after every change.
+func following<T: Sendable>(_ start: @escaping (ChangeListener) throws -> AnyObject,
+                            _ read: @escaping () async throws -> T) -> AsyncThrowingStream<T, Error> {
+    AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { stream in
+        let task = Task {
+            do {
+                for try await _ in changes(andNow: true, start) { stream.yield(try await read()) }
+                stream.finish()
+            } catch {
+                stream.finish(throwing: error)
+            }
+        }
+        stream.onTermination = { _ in task.cancel() }
+    }
+}
+
+/// A tenant on this device: the databases that some people share, with the keys of one of them.
+/// Everything is in one directory.
+///
+/// ```swift
+/// let team = try await Tenant.create(at: directory, label: "Our team", name: "Anna Smith/Acme", password: password)
+/// let notes = team["notes"]
+/// let id = try await notes.create(["title": "Milk"])
+/// ```
+public struct Tenant: @unchecked Sendable {
+    /// The generated interface, whose calls wait.
+    public let core: Mindoo
+
+    // MARK: Getting in
+
+    public static func exists(at directory: URL) -> Bool { hasTenant(dir: directory.path) }
+    /// Founds a tenant, of which this device is the administrator. People read its `label`; its `id`
+    /// is made here and is unique. `name` is the person with their organization, `Anna Smith/Acme` or
+    /// `cn=Anna Smith/o=Acme`: rules can then apply to all of Acme. `storage` cannot be changed later.
+    public static func create(at directory: URL, label: String, name: String, password: String, storage: Storage = .encrypted) async throws -> Tenant {
+        try await inBackground {
+            try setStorage(dir: directory.path, storage: storage)
+            return Tenant(core: try Mindoo.create(dir: directory.path, label: label, name: name, password: password))
+        }
+    }
+    public static func open(at directory: URL, password: String) async throws -> Tenant {
+        try await inBackground { Tenant(core: try Mindoo.open(dir: directory.path, password: password)) }
+    }
+    /// Asks to be let into a tenant. Returns a code to compare with the administrator. Then
+    /// `enter` until it returns something. `name` as in `create`.
+    public static func askToJoin(at directory: URL, link: String, name: String, password: String, device: String,
+                                 storage: Storage = .encrypted) async throws -> String {
+        try await inBackground {
+            try setStorage(dir: directory.path, storage: storage)
+            return try MindooDB.askToJoin(dir: directory.path, link: link, name: name, password: password, device: device)
+        }
+    }
+    /// The code of a request that is still waiting.
+    public static func waitingCode(at directory: URL) throws -> String? { try MindooDB.waitingCode(dir: directory.path) }
+    /// Nil as long as nobody let this device in.
+    public static func enter(at directory: URL, password: String) async throws -> Tenant? {
+        try await inBackground { try MindooDB.enter(dir: directory.path, password: password).map(Tenant.init) }
+    }
+
+    public var id: String { core.tenantId() }
+    /// What people call the tenant. Only members can read it.
+    public func label() async throws -> String { try await inBackground { try core.label() } }
+    public subscript(database: String) -> Database { Database(core: core, name: database) }
+    /// When the app goes to the background: the next start is quicker.
+    public func pause() async throws { try await inBackground { try core.pause() } }
+
+    // MARK: The server
+
+    public var server: String? { core.server() }
+    public var isAdmin: Bool { core.isAdmin() }
+    /// Puts the tenant on a server. `user` is the identity file of somebody who may create
+    /// tenants there.
+    public func publish(to url: URL, user: String? = nil, password: String? = nil) async throws {
+        try await inBackground { try core.publish(url: url.absoluteString, user: user, password: password) }
+    }
+    /// With the server, or with a device: the databases that are here, and these. `progress` is told after each batch
+    /// how far it is. Cancelling the task ends it soon; the next one goes on from there.
+    @discardableResult
+    public func sync(with device: Device? = nil, _ databases: String..., progress: (@MainActor @Sendable (SyncProgress) -> Void)? = nil) async throws -> SyncResult {
+        let result = try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await inBackground { try core.sync(device: device?.id, dbs: databases, listener: progress.map(Progress.init)) }
+        } onCancel: { core.cancelSync() }
+        if result.cancelled { throw CancellationError() }
+        return result
+    }
+    /// Something is new on the server, or the connection is back: time for `sync`.
+    public var serverChanges: AsyncThrowingStream<Void, Error> { changes { try core.followServer(listener: $0) } }
+
+    // MARK: Directly between devices
+
+    /// From now on other devices of the tenant can sync with this one, without the server. They learn
+    /// about it by the next `sync`. `label` is what people call this device. An app for iOS names
+    /// `_mindoodb._udp` below `NSBonjourServices` in its Info.plist, and says why in
+    /// `NSLocalNetworkUsageDescription`.
+    public func startDirect(_ reach: Reach = .everywhere, label: String) async throws {
+        try await inBackground { try core.startDirect(reach: reach, label: label) }
+    }
+    public func stopDirect() async throws { try await inBackground { core.stopDirect() } }
+    public var isDirect: Bool { core.isDirect() }
+    /// The others that can be reached, as far as this device knows by its last sync.
+    public func devices() async throws -> [Device] { try await inBackground { try core.devices() } }
+
+    // MARK: People and devices
+
+    /// A link with which people can ask to join. `label` is a note for administrators.
+    public func invite(label: String? = nil, days: Int = 7) async throws -> String {
+        try await inBackground { try core.invite(label: label, days: UInt32(clamping: days)) }
+    }
+    public func joinRequests() async throws -> [JoinRequest] { try await inBackground { try core.joinRequests() } }
+    public func decide(_ request: JoinRequest, accept: Bool) async throws {
+        try await inBackground { try core.decideJoinRequest(id: request.id, accept: accept) }
+    }
+    /// Whether this device has the keys of its person. A second device gets them from the first.
+    public func isApproved() async throws -> Bool { try await inBackground { try core.isApproved() } }
+    /// For comparing before another device approves this one.
+    public var deviceCode: String { core.deviceCode() }
+    public func waitingDevices() async throws -> [OwnDevice] { try await inBackground { try core.waitingDevices() } }
+    public func decide(_ device: OwnDevice, approve: Bool) async throws {
+        try await inBackground { try core.decideDevice(id: device.id, approve: approve) }
+    }
+}
