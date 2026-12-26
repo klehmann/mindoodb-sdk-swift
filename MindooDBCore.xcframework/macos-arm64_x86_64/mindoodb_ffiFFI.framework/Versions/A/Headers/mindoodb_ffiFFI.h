@@ -370,6 +370,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_add_file(uint64_t ptr, RustBuffe
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_add_file_from(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer name, RustBuffer mime_type, RustBuffer path, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_ADD_OWN_DEVICE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_ADD_OWN_DEVICE
+void uniffi_mindoodb_ffi_fn_method_mindoo_add_own_device(uint64_t ptr, RustBuffer request, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_AGGREGATE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_AGGREGATE
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_aggregate(uint64_t ptr, RustBuffer db, RustBuffer query, RustCallStatus *_Nonnull out_status
@@ -378,6 +383,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_aggregate(uint64_t ptr, RustBuff
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_APPEND_FILE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_APPEND_FILE
 uint64_t uniffi_mindoodb_ffi_fn_method_mindoo_append_file(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer file, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CAN_ADD_DEVICES
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CAN_ADD_DEVICES
+int8_t uniffi_mindoodb_ffi_fn_method_mindoo_can_add_devices(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CANCEL_SYNC
@@ -415,6 +425,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_create_doc(uint64_t ptr, RustBuf
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_create_draft(uint64_t ptr, RustBuffer label, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DATABASES
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DATABASES
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_databases(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DECIDE_DEVICE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DECIDE_DEVICE
 void uniffi_mindoodb_ffi_fn_method_mindoo_decide_device(uint64_t ptr, RustBuffer id, int8_t approve, RustCallStatus *_Nonnull out_status
@@ -425,9 +440,19 @@ void uniffi_mindoodb_ffi_fn_method_mindoo_decide_device(uint64_t ptr, RustBuffer
 void uniffi_mindoodb_ffi_fn_method_mindoo_decide_join_request(uint64_t ptr, RustBuffer id, int8_t accept, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DELETE_DATABASE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DELETE_DATABASE
+void uniffi_mindoodb_ffi_fn_method_mindoo_delete_database(uint64_t ptr, RustBuffer db, int8_t unsent_too, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DELETE_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DELETE_DOC
 void uniffi_mindoodb_ffi_fn_method_mindoo_delete_doc(uint64_t ptr, RustBuffer db, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DELETE_TENANT
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DELETE_TENANT
+void uniffi_mindoodb_ffi_fn_method_mindoo_delete_tenant(uint64_t ptr, int8_t anyway, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DEVICE_CODE
@@ -502,7 +527,7 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_history(uint64_t ptr, RustBuffer
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_INVITE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_INVITE
-RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_invite(uint64_t ptr, RustBuffer label, uint32_t days, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_invite(uint64_t ptr, RustBuffer label, uint32_t days, RustBuffer person, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_IS_ADMIN
@@ -535,6 +560,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_label(uint64_t ptr, RustCallStat
 uint64_t uniffi_mindoodb_ffi_fn_method_mindoo_open_file(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer file, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_OWN_DEVICES
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_OWN_DEVICES
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_own_devices(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_PAUSE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_PAUSE
 void uniffi_mindoodb_ffi_fn_method_mindoo_pause(uint64_t ptr, RustCallStatus *_Nonnull out_status
@@ -550,9 +580,19 @@ void uniffi_mindoodb_ffi_fn_method_mindoo_publish(uint64_t ptr, RustBuffer url, 
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_query(uint64_t ptr, RustBuffer db, RustBuffer query, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_READ_REQUEST
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_READ_REQUEST
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_read_request(uint64_t ptr, RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_REMOVE_FILE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_REMOVE_FILE
 void uniffi_mindoodb_ffi_fn_method_mindoo_remove_file(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer file, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_REMOVE_OWN_DEVICE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_REMOVE_OWN_DEVICE
+void uniffi_mindoodb_ffi_fn_method_mindoo_remove_own_device(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_RESTORE_DOC
@@ -717,12 +757,17 @@ RustBuffer uniffi_mindoodb_ffi_fn_func_ask_to_join(RustBuffer dir, RustBuffer li
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_ENTER
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_ENTER
-RustBuffer uniffi_mindoodb_ffi_fn_func_enter(RustBuffer dir, RustBuffer password, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_mindoodb_ffi_fn_func_enter(RustBuffer dir, RustBuffer password, RustBuffer server, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_HAS_TENANT
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_HAS_TENANT
 int8_t uniffi_mindoodb_ffi_fn_func_has_tenant(RustBuffer dir, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_REQUEST_TO_JOIN
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_REQUEST_TO_JOIN
+RustBuffer uniffi_mindoodb_ffi_fn_func_request_to_join(RustBuffer dir, RustBuffer name, RustBuffer password, RustBuffer device, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_SET_STORAGE
@@ -733,6 +778,11 @@ void uniffi_mindoodb_ffi_fn_func_set_storage(RustBuffer dir, RustBuffer storage,
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_WAITING_CODE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_WAITING_CODE
 RustBuffer uniffi_mindoodb_ffi_fn_func_waiting_code(RustBuffer dir, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_WAITING_REQUEST
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_WAITING_REQUEST
+RustBuffer uniffi_mindoodb_ffi_fn_func_waiting_request(RustBuffer dir, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_MINDOODB_FFI_RUSTBUFFER_ALLOC
@@ -1013,6 +1063,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_func_has_tenant(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_REQUEST_TO_JOIN
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_REQUEST_TO_JOIN
+uint16_t uniffi_mindoodb_ffi_checksum_func_request_to_join(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_SET_STORAGE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_SET_STORAGE
 uint16_t uniffi_mindoodb_ffi_checksum_func_set_storage(void
@@ -1022,6 +1078,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_func_set_storage(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_WAITING_CODE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_WAITING_CODE
 uint16_t uniffi_mindoodb_ffi_checksum_func_waiting_code(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_WAITING_REQUEST
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_WAITING_REQUEST
+uint16_t uniffi_mindoodb_ffi_checksum_func_waiting_request(void
     
 );
 #endif
@@ -1073,6 +1135,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_add_file_from(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_ADD_OWN_DEVICE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_ADD_OWN_DEVICE
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_add_own_device(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_AGGREGATE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_AGGREGATE
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_aggregate(void
@@ -1082,6 +1150,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_aggregate(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_APPEND_FILE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_APPEND_FILE
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_append_file(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CAN_ADD_DEVICES
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CAN_ADD_DEVICES
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_can_add_devices(void
     
 );
 #endif
@@ -1127,6 +1201,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_create_draft(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DATABASES
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DATABASES
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_databases(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DECIDE_DEVICE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DECIDE_DEVICE
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_decide_device(void
@@ -1139,9 +1219,21 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_decide_join_request(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DELETE_DATABASE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DELETE_DATABASE
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_delete_database(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DELETE_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DELETE_DOC
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_delete_doc(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DELETE_TENANT
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DELETE_TENANT
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_delete_tenant(void
     
 );
 #endif
@@ -1271,6 +1363,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_open_file(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_OWN_DEVICES
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_OWN_DEVICES
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_own_devices(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_PAUSE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_PAUSE
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_pause(void
@@ -1289,9 +1387,21 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_query(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_READ_REQUEST
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_READ_REQUEST
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_read_request(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_REMOVE_FILE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_REMOVE_FILE
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_remove_file(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_REMOVE_OWN_DEVICE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_REMOVE_OWN_DEVICE
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_remove_own_device(void
     
 );
 #endif

@@ -61,7 +61,7 @@ struct WaitingView: View {
         .task {
             while !Task.isCancelled {
                 store.enter()
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(15))
             }
         }
     }

@@ -374,3 +374,91 @@ private let invitation = ProcessInfo.processInfo.environment["MINDOODB_LINK"]
     #expect(found.first?.includes?["lines"]?[0]?["fields"]?["amount"]?.number == 80)
     #expect(found.first?.related?["sum"]?["totals"]?["open"]?.number == 80)
 }
+
+@Test func databasesOnThisDevice() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let team = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")
+    func here() async throws -> [String] { try await team.databases().map { "\($0.name) \($0.unsent)" } }
+    _ = try await team["notes"].create(["title": "Milk"])
+    _ = try await team["films"].create(["title": "Sea"])
+    #expect(try await here() == ["films 1", "notes 1"])
+    await #expect(throws: (any Error).self) { try await team.deleteDatabase("notes") }
+    try await team.deleteDatabase("notes", unsentToo: true)
+    #expect(try await here() == ["films 1"])
+    await #expect(throws: (any Error).self) { try await team.deleteFromDevice() }
+    try await team.deleteFromDevice(anyway: true)
+    #expect(!Tenant.exists(at: dir))
+}
+
+private let serverForAll = ProcessInfo.processInfo.environment["MINDOODB_SERVER_URL"]
+
+/// At a server that runs already: see interop/joining.sh.
+@Test(.enabled(if: serverForAll != nil)) func allWaysIntoATenant() async throws {
+    let environment = ProcessInfo.processInfo.environment, url = serverForAll!
+    let user = try String(contentsOfFile: environment["MINDOODB_SERVER_USER"]!, encoding: .utf8)
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    func at(_ name: String) -> URL { dir.appending(path: name) }
+    func enter(_ name: String, server: String? = nil) async throws -> Tenant {
+        for _ in 0..<30 {
+            if let team = try await Tenant.enter(at: at(name), password: "secret", server: server) { return team }
+            try await Task.sleep(for: .seconds(3))
+        }
+        throw CancellationError()
+    }
+    func ask(_ place: String, _ name: String, _ device: String) async throws -> String {
+        try await Tenant.requestToJoin(at: at(place), name: name, password: "secret", device: device)
+    }
+    func titles(_ team: Tenant) async throws -> [String?] {
+        #expect(try await team.sync("notes").refused == 0)
+        return try await team["notes"].query(sortBy: ["title"]).map { $0.fields["title"]?.string }
+    }
+    func add(_ team: Tenant, _ title: String) async throws {
+        try await team["notes"].create(["title": .string(title)])
+        #expect(try await team.sync("notes").refused == 0)
+    }
+    let anna = try await Tenant.create(at: at("anna"), label: "Our team", name: "Anna Smith/Acme", password: "secret")
+    try await anna.publish(to: URL(string: url)!, user: user, password: environment["MINDOODB_SERVER_PASSWORD"]!)
+    try await add(anna, "A")
+
+    // A device of her own, without an administrator.
+    let request = try await ask("tablet", "Anna Smith/Acme", "Tablet")
+    #expect(try Tenant.waitingRequest(at: at("tablet")) == request)
+    let seen = try await anna.readRequest(request)
+    #expect(try seen.device == "Tablet" && seen.isOwnName && seen.code == Tenant.waitingCode(at: at("tablet")))
+    #expect(try await anna.canAddDevices())
+    try await anna.addOwnDevice(request)
+    let tablet = try await enter("tablet", server: url)
+    #expect(try await tablet.isApproved() && !tablet.isAdmin)
+    #expect(try await titles(tablet) == ["A"])
+    try await add(tablet, "B")
+    #expect(try await anna.ownDevices().map { [$0.label, $0.code] } == [["Tablet", tablet.deviceCode]])
+
+    // Somebody else: the administrator lets them in, and they add a device themselves.
+    let from = try await ask("ben", "Ben Miller/Acme", "Phone")
+    await #expect(throws: MindooError.self) { try await anna.addOwnDevice(from) }
+    try await anna.decide(anna.readRequest(from), accept: true)
+    let ben = try await enter("ben", server: url)
+    #expect(try await titles(ben) == ["A", "B"])
+    try await ben.addOwnDevice(ask("ben-2", "Ben Miller/Acme", "Tablet"))
+    let second = try await enter("ben-2", server: url)
+    #expect(try await titles(second) == ["A", "B"])
+    try await add(second, "C")
+
+    // With a link for one person.
+    let link = try await anna.invite(person: "Cleo Jones/Acme")
+    _ = try await Tenant.askToJoin(at: at("cleo"), link: link, name: "Cleo Jones/Acme", password: "secret", device: "Phone")
+    let waiting = try await anna.joinRequests()
+    #expect(waiting.map(\.name) == ["cn=Cleo Jones/o=Acme"] && waiting[0].isProven && waiting[0].problems.isEmpty)
+    try await anna.decide(waiting[0], accept: true)
+    let cleo = try await enter("cleo")
+    try await add(cleo, "D")
+    for team in [cleo, ben, anna, tablet] { #expect(try await titles(team) == ["A", "B", "C", "D"]) }
+
+    // A device is taken back.
+    try await ben.remove(ben.ownDevices()[0])
+    try await ben.sync()
+    #expect(try await ben.ownDevices().isEmpty)
+    await #expect(throws: MindooError.self) { try await second.sync("notes") }
+}

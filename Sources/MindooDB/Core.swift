@@ -1138,6 +1138,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func addFileFrom(db: String, id: String, name: String, mimeType: String, path: String) throws  -> String
     
     /**
+     * Lets another device of the same person in. `request` is what `request_to_join` returned there.
+     */
+    func addOwnDevice(request: String) throws 
+    
+    /**
      * Totals by groups.
      */
     func aggregate(db: String, query: String) throws  -> String
@@ -1146,6 +1151,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
      * For more at the end of a file.
      */
     func appendFile(db: String, id: String, file: String) throws  -> FileWriter
+    
+    /**
+     * Whether this device may add others of the same person.
+     */
+    func canAddDevices() throws  -> Bool
     
     /**
      * Ends the `sync` that is running after the batches that are on their way.
@@ -1186,13 +1196,28 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func createDraft(label: String?) throws  -> String
     
     /**
+     * The databases that this device has something of.
+     */
+    func databases() throws  -> [LocalDatabase]
+    
+    /**
      * The other device learns of it after `sync` on both.
      */
     func decideDevice(id: String, approve: Bool) throws 
     
     func decideJoinRequest(id: String, accept: Bool) throws 
     
+    /**
+     * Only from this device. Fails if there are changes that are not on the server, unless `unsent_too`.
+     */
+    func deleteDatabase(db: String, unsentToo: Bool) throws 
+    
     func deleteDoc(db: String, id: String) throws 
+    
+    /**
+     * All of the tenant, only from this device. Nothing works with this object afterwards.
+     */
+    func deleteTenant(anyway: Bool) throws 
     
     /**
      * For comparing before this device is approved on another one.
@@ -1257,9 +1282,9 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func history(db: String, id: String, from: UInt32, limit: UInt32) throws  -> String
     
     /**
-     * A link with which people can ask to join.
+     * A link with which people can ask to join, or only that person.
      */
-    func invite(label: String?, days: UInt32) throws  -> String
+    func invite(label: String?, days: UInt32, person: String?) throws  -> String
     
     func isAdmin()  -> Bool
     
@@ -1281,6 +1306,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func openFile(db: String, id: String, file: String) throws  -> FileReader
     
     /**
+     * Those that were added like that.
+     */
+    func ownDevices() throws  -> [OwnDevice]
+    
+    /**
      * When the app goes to the background.
      */
     func pause() throws 
@@ -1296,7 +1326,14 @@ public protocol MindooProtocol: AnyObject, Sendable {
      */
     func query(db: String, query: String) throws  -> String
     
+    /**
+     * What another device returned from `request_to_join`.
+     */
+    func readRequest(text: String) throws  -> JoinRequest
+    
     func removeFile(db: String, id: String, file: String) throws 
+    
+    func removeOwnDevice(id: String) throws 
     
     func restoreDoc(db: String, id: String, change: String) throws 
     
@@ -1494,6 +1531,18 @@ open func addFileFrom(db: String, id: String, name: String, mimeType: String, pa
 }
     
     /**
+     * Lets another device of the same person in. `request` is what `request_to_join` returned there.
+     */
+open func addOwnDevice(request: String)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_add_own_device(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(request),uniffiCallStatus
+    )
+}
+}
+    
+    /**
      * Totals by groups.
      */
 open func aggregate(db: String, query: String)throws  -> String  {
@@ -1518,6 +1567,18 @@ open func appendFile(db: String, id: String, file: String)throws  -> FileWriter 
         FfiConverterString.lower(db),
         FfiConverterString.lower(id),
         FfiConverterString.lower(file),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Whether this device may add others of the same person.
+     */
+open func canAddDevices()throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_can_add_devices(
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
 }
@@ -1621,6 +1682,18 @@ open func createDraft(label: String?)throws  -> String  {
 }
     
     /**
+     * The databases that this device has something of.
+     */
+open func databases()throws  -> [LocalDatabase]  {
+    return try  FfiConverterSequenceTypeLocalDatabase.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_databases(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * The other device learns of it after `sync` on both.
      */
 open func decideDevice(id: String, approve: Bool)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
@@ -1643,12 +1716,37 @@ open func decideJoinRequest(id: String, accept: Bool)throws   {try rustCallWithE
 }
 }
     
+    /**
+     * Only from this device. Fails if there are changes that are not on the server, unless `unsent_too`.
+     */
+open func deleteDatabase(db: String, unsentToo: Bool)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_delete_database(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterBool.lower(unsentToo),uniffiCallStatus
+    )
+}
+}
+    
 open func deleteDoc(db: String, id: String)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
         uniffiCallStatus in
     uniffi_mindoodb_ffi_fn_method_mindoo_delete_doc(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(db),
         FfiConverterString.lower(id),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * All of the tenant, only from this device. Nothing works with this object afterwards.
+     */
+open func deleteTenant(anyway: Bool)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_delete_tenant(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(anyway),uniffiCallStatus
     )
 }
 }
@@ -1844,15 +1942,16 @@ open func history(db: String, id: String, from: UInt32, limit: UInt32)throws  ->
 }
     
     /**
-     * A link with which people can ask to join.
+     * A link with which people can ask to join, or only that person.
      */
-open func invite(label: String?, days: UInt32)throws  -> String  {
+open func invite(label: String?, days: UInt32, person: String?)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
         uniffiCallStatus in
     uniffi_mindoodb_ffi_fn_method_mindoo_invite(
             self.uniffiCloneHandle(),
         FfiConverterOptionString.lower(label),
-        FfiConverterUInt32.lower(days),uniffiCallStatus
+        FfiConverterUInt32.lower(days),
+        FfiConverterOptionString.lower(person),uniffiCallStatus
     )
 })
 }
@@ -1922,6 +2021,18 @@ open func openFile(db: String, id: String, file: String)throws  -> FileReader  {
 }
     
     /**
+     * Those that were added like that.
+     */
+open func ownDevices()throws  -> [OwnDevice]  {
+    return try  FfiConverterSequenceTypeOwnDevice.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_own_devices(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * When the app goes to the background.
      */
 open func pause()throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
@@ -1961,6 +2072,19 @@ open func query(db: String, query: String)throws  -> String  {
 })
 }
     
+    /**
+     * What another device returned from `request_to_join`.
+     */
+open func readRequest(text: String)throws  -> JoinRequest  {
+    return try  FfiConverterTypeJoinRequest_lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_read_request(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+    
 open func removeFile(db: String, id: String, file: String)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
         uniffiCallStatus in
     uniffi_mindoodb_ffi_fn_method_mindoo_remove_file(
@@ -1968,6 +2092,15 @@ open func removeFile(db: String, id: String, file: String)throws   {try rustCall
         FfiConverterString.lower(db),
         FfiConverterString.lower(id),
         FfiConverterString.lower(file),uniffiCallStatus
+    )
+}
+}
+    
+open func removeOwnDevice(id: String)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_remove_own_device(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),uniffiCallStatus
     )
 }
 }
@@ -2936,6 +3069,10 @@ public struct JoinRequest: Equatable, Hashable {
      */
     public var isProven: Bool
     /**
+     * It names the person at this device, who can add it without an administrator: `add_own_device`.
+     */
+    public var isOwnName: Bool
+    /**
      * Why it cannot be accepted. Empty if it can.
      */
     public var problems: [String]
@@ -2950,6 +3087,9 @@ public struct JoinRequest: Equatable, Hashable {
          * It came through the link of this very person.
          */isProven: Bool, 
         /**
+         * It names the person at this device, who can add it without an administrator: `add_own_device`.
+         */isOwnName: Bool, 
+        /**
          * Why it cannot be accepted. Empty if it can.
          */problems: [String]) {
         self.id = id
@@ -2957,6 +3097,7 @@ public struct JoinRequest: Equatable, Hashable {
         self.device = device
         self.code = code
         self.isProven = isProven
+        self.isOwnName = isOwnName
         self.problems = problems
     }
 
@@ -2981,6 +3122,7 @@ public struct FfiConverterTypeJoinRequest: FfiConverterRustBuffer {
                 device: FfiConverterString.read(from: &buf), 
                 code: FfiConverterString.read(from: &buf), 
                 isProven: FfiConverterBool.read(from: &buf), 
+                isOwnName: FfiConverterBool.read(from: &buf), 
                 problems: FfiConverterSequenceString.read(from: &buf)
         )
     }
@@ -2991,6 +3133,7 @@ public struct FfiConverterTypeJoinRequest: FfiConverterRustBuffer {
         FfiConverterString.write(value.device, into: &buf)
         FfiConverterString.write(value.code, into: &buf)
         FfiConverterBool.write(value.isProven, into: &buf)
+        FfiConverterBool.write(value.isOwnName, into: &buf)
         FfiConverterSequenceString.write(value.problems, into: &buf)
     }
 }
@@ -3008,6 +3151,69 @@ public func FfiConverterTypeJoinRequest_lift(_ buf: RustBuffer) throws -> JoinRe
 #endif
 @Sendable public func FfiConverterTypeJoinRequest_lower(_ value: JoinRequest) -> RustBuffer {
     return FfiConverterTypeJoinRequest.lower(value)
+}
+
+
+/**
+ * A database of which there is something on this device.
+ */
+public struct LocalDatabase: Equatable, Hashable {
+    public var name: String
+    /**
+     * So many changes of documents and files are not on the server, also those in drafts.
+     */
+    public var unsent: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, 
+        /**
+         * So many changes of documents and files are not on the server, also those in drafts.
+         */unsent: UInt32) {
+        self.name = name
+        self.unsent = unsent
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension LocalDatabase: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLocalDatabase: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LocalDatabase {
+        return
+            try LocalDatabase(
+                name: FfiConverterString.read(from: &buf), 
+                unsent: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: LocalDatabase, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterUInt32.write(value.unsent, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLocalDatabase_lift(_ buf: RustBuffer) throws -> LocalDatabase {
+    return try FfiConverterTypeLocalDatabase.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeLocalDatabase_lower(_ value: LocalDatabase) -> RustBuffer {
+    return FfiConverterTypeLocalDatabase.lower(value)
 }
 
 
@@ -3179,6 +3385,10 @@ public struct SyncResult: Equatable, Hashable {
     public var received: UInt32
     public var sent: UInt32
     /**
+     * The server did not take them, because of the rights there. They stay on this device.
+     */
+    public var refused: UInt32
+    /**
      * What came goes on being there, and the next `sync` goes on from here.
      */
     public var cancelled: Bool
@@ -3187,10 +3397,14 @@ public struct SyncResult: Equatable, Hashable {
     // declare one manually.
     public init(received: UInt32, sent: UInt32, 
         /**
+         * The server did not take them, because of the rights there. They stay on this device.
+         */refused: UInt32, 
+        /**
          * What came goes on being there, and the next `sync` goes on from here.
          */cancelled: Bool) {
         self.received = received
         self.sent = sent
+        self.refused = refused
         self.cancelled = cancelled
     }
 
@@ -3212,6 +3426,7 @@ public struct FfiConverterTypeSyncResult: FfiConverterRustBuffer {
             try SyncResult(
                 received: FfiConverterUInt32.read(from: &buf), 
                 sent: FfiConverterUInt32.read(from: &buf), 
+                refused: FfiConverterUInt32.read(from: &buf), 
                 cancelled: FfiConverterBool.read(from: &buf)
         )
     }
@@ -3219,6 +3434,7 @@ public struct FfiConverterTypeSyncResult: FfiConverterRustBuffer {
     public static func write(_ value: SyncResult, into buf: inout [UInt8]) {
         FfiConverterUInt32.write(value.received, into: &buf)
         FfiConverterUInt32.write(value.sent, into: &buf)
+        FfiConverterUInt32.write(value.refused, into: &buf)
         FfiConverterBool.write(value.cancelled, into: &buf)
     }
 }
@@ -3659,6 +3875,31 @@ fileprivate struct FfiConverterSequenceTypeJoinRequest: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeLocalDatabase: FfiConverterRustBuffer {
+    typealias SwiftType = [LocalDatabase]
+
+    public static func write(_ value: [LocalDatabase], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeLocalDatabase.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [LocalDatabase] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [LocalDatabase]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeLocalDatabase.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeOwnDevice: FfiConverterRustBuffer {
     typealias SwiftType = [OwnDevice]
 
@@ -3697,14 +3938,15 @@ public func askToJoin(dir: String, link: String, name: String, password: String,
 })
 }
 /**
- * None as long as nobody let this device in.
+ * None as long as nobody let this device in. After `request_to_join` it needs the server.
  */
-public func enter(dir: String, password: String)throws  -> Mindoo?  {
+public func enter(dir: String, password: String, server: String?)throws  -> Mindoo?  {
     return try  FfiConverterOptionTypeMindoo.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
         uniffiCallStatus in
     uniffi_mindoodb_ffi_fn_func_enter(
         FfiConverterString.lower(dir),
-        FfiConverterString.lower(password),uniffiCallStatus
+        FfiConverterString.lower(password),
+        FfiConverterOptionString.lower(server),uniffiCallStatus
     )
 })
 }
@@ -3716,6 +3958,20 @@ public func hasTenant(dir: String) -> Bool  {
         uniffiCallStatus in
     uniffi_mindoodb_ffi_fn_func_has_tenant(
         FfiConverterString.lower(dir),uniffiCallStatus
+    )
+})
+}
+/**
+ * The same without a link. Returns a text for another device that can let this one in.
+ */
+public func requestToJoin(dir: String, name: String, password: String, device: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_func_request_to_join(
+        FfiConverterString.lower(dir),
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(password),
+        FfiConverterString.lower(device),uniffiCallStatus
     )
 })
 }
@@ -3741,6 +3997,17 @@ public func waitingCode(dir: String)throws  -> String?  {
     )
 })
 }
+/**
+ * That text, as long as it is waiting.
+ */
+public func waitingRequest(dir: String)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_func_waiting_request(
+        FfiConverterString.lower(dir),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -3760,16 +4027,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_func_ask_to_join() != 34297) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mindoodb_ffi_checksum_func_enter() != 17915) {
+    if (uniffi_mindoodb_ffi_checksum_func_enter() != 24569) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_has_tenant() != 44481) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_func_request_to_join() != 38131) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_set_storage() != 59137) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_waiting_code() != 58526) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_func_waiting_request() != 43452) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_changelistener_changed() != 51766) {
@@ -3796,10 +4069,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_add_file_from() != 7581) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_add_own_device() != 63499) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_aggregate() != 23138) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_append_file() != 16281) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_can_add_devices() != 42921) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_cancel_sync() != 33312) {
@@ -3823,13 +4102,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_create_draft() != 56563) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_databases() != 19495) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_decide_device() != 47609) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_decide_join_request() != 43025) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_delete_database() != 11462) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_delete_doc() != 8395) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_delete_tenant() != 42327) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_device_code() != 17743) {
@@ -3874,7 +4162,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_history() != 64689) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_mindoodb_ffi_checksum_method_mindoo_invite() != 62372) {
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_invite() != 29856) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_is_admin() != 57325) {
@@ -3895,6 +4183,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_open_file() != 32599) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_own_devices() != 23939) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_pause() != 27071) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3904,7 +4195,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_query() != 63761) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_read_request() != 42576) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_remove_file() != 18783) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_remove_own_device() != 18596) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_restore_doc() != 12229) {

@@ -90,11 +90,25 @@ public struct Tenant: @unchecked Sendable {
             return try MindooDB.askToJoin(dir: directory.path, link: link, name: name, password: password, device: device)
         }
     }
+    /// Asks to be let into a tenant without a link. Returns a text without secrets for a device that can let this one
+    /// in, to show as QR code or to send: one of the same person (`addOwnDevice` there), or an administrator's
+    /// (`readRequest` there). Then `enter` with the address of the server.
+    public static func requestToJoin(at directory: URL, name: String, password: String, device: String,
+                                     storage: Storage = .encrypted) async throws -> String {
+        try await inBackground {
+            try setStorage(dir: directory.path, storage: storage)
+            return try MindooDB.requestToJoin(dir: directory.path, name: name, password: password, device: device)
+        }
+    }
+    /// What `requestToJoin` returned, as long as it is waiting.
+    public static func waitingRequest(at directory: URL) throws -> String? { try MindooDB.waitingRequest(dir: directory.path) }
     /// The code of a request that is still waiting.
     public static func waitingCode(at directory: URL) throws -> String? { try MindooDB.waitingCode(dir: directory.path) }
-    /// Nil as long as nobody let this device in.
-    public static func enter(at directory: URL, password: String) async throws -> Tenant? {
-        try await inBackground { try MindooDB.enter(dir: directory.path, password: password).map(Tenant.init) }
+    /// Nil as long as nobody let this device in. Asking every 15 seconds is enough, servers limit it. After
+    /// `requestToJoin` it needs the address of the `server` once, or what an administrator with another program
+    /// answered, `mdb://join-response/…`.
+    public static func enter(at directory: URL, password: String, server: String? = nil) async throws -> Tenant? {
+        try await inBackground { try MindooDB.enter(dir: directory.path, password: password, server: server).map(Tenant.init) }
     }
 
     public var id: String { core.tenantId() }
@@ -148,15 +162,44 @@ public struct Tenant: @unchecked Sendable {
 
     // MARK: People and devices
 
-    /// A link with which people can ask to join. `label` is a note for administrators.
-    public func invite(label: String? = nil, days: Int = 7) async throws -> String {
-        try await inBackground { try core.invite(label: label, days: UInt32(clamping: days)) }
+    /// A link with which people can ask to join. `label` is a note for administrators. With a `person`, such as `Ben
+    /// Miller/Acme`, it is only for them and needs no code: whoever has the link is taken for them.
+    public func invite(label: String? = nil, days: Int = 7, person: String? = nil) async throws -> String {
+        try await inBackground { try core.invite(label: label, days: UInt32(clamping: days), person: person) }
     }
+    /// What `requestToJoin` returned on another device. Compare the `code`, then decide.
+    public func readRequest(_ text: String) async throws -> JoinRequest { try await inBackground { try core.readRequest(text: text) } }
     public func joinRequests() async throws -> [JoinRequest] { try await inBackground { try core.joinRequests() } }
     public func decide(_ request: JoinRequest, accept: Bool) async throws {
         try await inBackground { try core.decideJoinRequest(id: request.id, accept: accept) }
     }
-    /// Whether this device has the keys of its person. A second device gets them from the first.
+    /// The databases of the tenant that this device has something of, each with how many changes are not on the server yet.
+    /// There may be more on the server.
+    public func databases() async throws -> [LocalDatabase] { try await inBackground { try core.databases() } }
+    /// Deletes a database from this device, with its files and what drafts changed in it. It stays on the server and with
+    /// others, and comes back when `sync` gets its name. Fails if there are changes that are not on the server, unless
+    /// `unsentToo`: they are lost then.
+    public func deleteDatabase(_ name: String, unsentToo: Bool = false) async throws {
+        try await inBackground { try core.deleteDatabase(db: name, unsentToo: unsentToo) }
+    }
+    /// Deletes all of the tenant from this device, also the keys. The server and others keep what they have, but this
+    /// device has to join again. Fails if there are changes that are not on the server, or if this device founded the
+    /// tenant and so has the only keys of its administrator, unless `anyway`. Then nothing can be done with this object.
+    public func deleteFromDevice(anyway: Bool = false) async throws {
+        try await inBackground { try core.deleteTenant(anyway: anyway) }
+    }
+    /// Whether this device may add others of the same person. Administrators can take that right.
+    public func canAddDevices() async throws -> Bool { try await inBackground { try core.canAddDevices() } }
+    /// Lets another device of the same person in, without an administrator, and gives it the keys. `request` is what
+    /// `requestToJoin` returned there. Whoever has that device can read all that this person can, so take the request
+    /// from its screen, or compare the code of `readRequest` first.
+    public func addOwnDevice(_ request: String) async throws { try await inBackground { try core.addOwnDevice(request: request) } }
+    /// Those that were added with `addOwnDevice`.
+    public func ownDevices() async throws -> [OwnDevice] { try await inBackground { try core.ownDevices() } }
+    /// From the next `sync` on it gets nothing any more. If it was stolen, an administrator has to remove it: it can
+    /// add devices itself.
+    public func remove(_ device: OwnDevice) async throws { try await inBackground { try core.removeOwnDevice(id: device.id) } }
+    /// Whether this device has the keys of its person. If an administrator let it in, another one has to approve it.
     public func isApproved() async throws -> Bool { try await inBackground { try core.isApproved() } }
     /// For comparing before another device approves this one.
     public var deviceCode: String { core.deviceCode() }

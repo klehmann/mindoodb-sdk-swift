@@ -66,14 +66,20 @@ because rules can apply to a whole organization, `*/o=Acme`. An app for families
 ## Now with a second person
 
 You need a [MindooDB server](https://github.com/klehmann/MindooDB). It passes on encrypted entries and cannot read them. Setting one up
-makes an identity file for its administrator, with a password.
+makes an identity file for its administrator, with a password. `publish` takes the content of that file as text, not its path. Keep both out of
+the apps that you give to others: whoever has them can put tenants on your server.
 
-**1. Anna, who founded the tenant, puts it on the server and makes a link.** She sends it as she likes, or shows it as a QR code.
+**1. Anna, who founded the tenant, puts it on the server and makes a link.** She sends it as she likes, or shows it as a QR code. This one
+is for everybody. With `person`, such as `Ben Miller/Acme`, a link is only for that person.
 
 ```swift
 try await team.publish(to: url, user: identityFile, password: identityPassword)
 let link = try await team.invite()
 ```
+
+`invite` returns the part of the link that belongs behind the `#`. Put the address of your app or website in front of it, for example
+`https://example.com/join#` and then the text: browsers do not send what is behind the `#` to the website. A QR code can hold the text alone.
+`askToJoin` takes both.
 
 **2. Ben asks to join.** His app makes his keys, which never leave his phone, and shows a short code.
 
@@ -82,7 +88,7 @@ let code = try await Tenant.askToJoin(at: directory, link: link, name: "Ben Mill
 ```
 
 **3. Anna compares the code with Ben, by phone or across the table, and lets him in.** Then she knows that it is really him, and not
-somebody who found the link.
+somebody who found the link. A request that came through a link for one person has `isProven`, and there is nothing to compare.
 
 ```swift
 for request in try await team.joinRequests() {
@@ -91,16 +97,62 @@ for request in try await team.joinRequests() {
 }
 ```
 
-**4. Ben gets in.** `enter` returns nothing until Anna has decided, so ask again every five seconds while he waits, and when he opens the app.
+**4. Ben gets in.** `enter` returns nothing until Anna has decided, so ask again every 15 seconds while he waits, and when he opens the app.
+More often is of no use: servers answer an address only five times in a minute.
 
 ```swift
 if let team = try await Tenant.enter(at: directory, password: password) { try await team.sync("shopping") }
 ```
 
-### A second device of your own
+### Another device of your own
 
-Anna's tablet joins with a link as well, under **the same name**. The administrator's yes is not enough here: her phone, which has her
-keys, must approve the tablet. So nobody else, not even an administrator, can add a device in her name.
+Anna adds her tablet herself. No administrator is needed and no link: the tablet makes its own keys and shows a text, and her phone, which
+is in already, vouches for it. The phone also gives it her personal key, encrypted for the tablet, so it can read everything at once.
+
+**1. The tablet asks**, under **the same name**. The text has only public keys in it. Show it as a QR code, or let her send it to herself.
+
+```swift
+let request = try await Tenant.requestToJoin(at: directory, name: "Anna Smith/Acme", password: password, device: "Anna's iPad")
+```
+
+**2. The phone takes it**, best with its camera from the screen of the tablet. If the text came another way, compare the code first: whoever
+has the device that is added can read all that Anna can.
+
+```swift
+let device = try await phone.readRequest(request)
+if userConfirmed(device.device, device.code) { try await phone.addOwnDevice(request) }   // the tablet shows Tenant.waitingCode(at:)
+```
+
+**3. The tablet gets in**, with nothing but the address of the server, which knows by now which tenant the tablet belongs to.
+
+```swift
+let tablet = try await Tenant.enter(at: directory, password: password, server: url)
+```
+
+The tablet can add the next device in turn. `ownDevices` lists those that were added like this, and one can be removed: from the next sync
+on it gets nothing any more, and what it has it keeps. If it was stolen, the administrator has to remove it, because it can add devices
+itself, and can have the tenant deleted from it.
+
+```swift
+for device in try await phone.ownDevices() where device.label == "Anna's iPad" { try await phone.remove(device) }
+try await phone.sync()
+```
+
+**When the administrator has a tenant deleted from a device**, for example in Haven with *Wipe tenant data on next connect*, the next `sync`
+there deletes it, with everything that was not sent yet, and fails. From then on `Tenant.exists` is false: close the tenant and start as on
+a new device. A device that never connects again keeps what it has.
+
+Everybody who was let in with one of these packages may do that, and so may whoever founded the tenant. An administrator with another
+program can let somebody in without this right. Then `canAddDevices` is false, and the device needs the administrator, as follows.
+
+### Without a link, or with the administrator's help
+
+The text of `requestToJoin` works for other people too: the administrator reads it with `readRequest` and decides about it as in step 3
+above, and the device enters with the address of the server. If a request names the administrator's own person, `isOwnName` is true, and
+`addOwnDevice` is the better answer.
+
+An administrator can let a second device of Anna in like this, or by a link that she follows under the same name. But nobody other than
+Anna can give it her personal key, not even the administrator. So one of her other devices has to approve it.
 
 ```swift
 // On the tablet, after `enter`: what was encrypted for Anna cannot be read yet.
@@ -541,6 +593,10 @@ Anna and Ben change the same document without a connection. What happens afterwa
 | Date, bytes, number, yes/no | one of them wins | |
 | List, object | each entry for itself | |
 
+**Use `edit` to change something inside of an object, a list or a text.** The table is about that. `update` replaces whole fields: if Anna and
+Ben both give a new `cast`, a new list of `tags` or a new short title, one of the two versions is gone, without a word. It is right for a
+date, a number, yes or no, and for a value that belongs together.
+
 The type of the property says it:
 
 ```swift
@@ -553,7 +609,7 @@ struct Film: Codable, Sendable {
 }
 ```
 
-`edit` changes several things at once, also inside of lists and texts. Either all of it is saved or nothing:
+`edit` says what changed, not how the result looks. It takes several changes at once, and either all of them are saved or none:
 
 ```swift
 try await films.edit(id) {
@@ -727,7 +783,7 @@ app is ended in the middle of it, either the old or the new password is right, n
 - **It protects from now on.** The keys behind the password stay the same. Who has a copy of the files from before and the old password can
   still open that copy. It does not lock out a lost device either; an administrator has to revoke that device, which this SDK cannot do yet.
 - **Nobody can reset it.** Without the password the data on this device is lost. If others have the tenant too, delete the directory and
-  join again; another device of the same person must [approve this one](#a-second-device-of-your-own). If this was the only device,
+  join again; another device of yours can [let this one in](#another-device-of-your-own). If this was the only device,
   everything is lost, also what is on a server, because nobody else has the keys.
 - **When your app makes the password itself**, save the new one next to the old one first, then change it, then delete the old one. After a
   crash try both.
@@ -738,7 +794,7 @@ app is ended in the middle of it, either the old or the new password is right, n
 
 The system puts Application Support into backups, but a password in the keychain with `…ThisDeviceOnly` stays on the device. On a new
 iPhone the files would be there and could not be opened. Leave them out, as the example does; the new iPhone joins as
-[another device](#a-second-device-of-your-own):
+[another device](#another-device-of-your-own):
 
 ```swift
 var values = URLResourceValues()
@@ -749,4 +805,29 @@ try place.setResourceValues(values)
 
 What nobody synced is only here. If it matters, sync.
 
-To take a tenant off the device, close it and delete its directory.
+### Which databases are here, and deleting them
+
+`databases` names the databases that this device has something of, each with the number of changes that are not on the server yet. The server
+may have more. `deleteDatabase` takes one off the device, to make room or because somebody no longer needs it here:
+
+```swift
+for database in try await team.databases() { print(database.name, database.unsent) }
+try await team.deleteDatabase("films")
+```
+
+- **Only this device forgets it.** The server and everybody else keep the database. To delete documents for everybody, use `delete`.
+- **Its files go too**, and what [drafts](#drafts) changed in it.
+- **It stays away.** `sync` leaves it out from then on, until you name it there or write to it.
+- **Nothing is lost by accident.** With unsent changes it fails. Sync first, or say `unsentToo`. A change that the server refused in a
+  sync no longer counts as unsent.
+- `directory` and `userdirectory`, which say who belongs to the tenant, cannot be deleted alone and are not in the list.
+
+`deleteFromDevice` deletes the whole tenant here, with the keys, for example when somebody signs out:
+
+```swift
+try await team.deleteFromDevice()
+```
+
+Afterwards the device has to join again, as a new one. This fails, too, if there are unsent changes. It also fails on the device that founded
+the tenant, because only that one has the administrator's keys: without them nobody can let others in any more. `anyway` deletes it all the
+same. Your own files in the directory stay.
