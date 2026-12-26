@@ -4,19 +4,19 @@ MindooDB is a database that people share: documents and files that are on the de
 through a server that cannot read them. This package has all of it for iOS and macOS, with its own small library inside. No other
 program has to run on the device, and no account with anybody is needed.
 
-> **Not public yet.** This repository is private and version 0.0.1 is for trying it out. Names may still change. All rights
+> **Not public yet.** This repository is private and version 0.0.2 is for trying it out. Names may still change. All rights
 > reserved, Mindoo GmbH; there is no licence for apps that are released.
 
 ## Add it to an app
 
 iOS 17 or macOS 14, Xcode 16 or later.
 
-- **In Xcode:** File › Add Package Dependencies, `https://github.com/klehmann/mindoodb-sdk-swift`, exact version `0.0.1`. Xcode has to be signed in to a GitHub
+- **In Xcode:** File › Add Package Dependencies, `https://github.com/klehmann/mindoodb-sdk-swift`, exact version `0.0.2`. Xcode has to be signed in to a GitHub
   account that may see this repository (Settings › Accounts).
 - **In a `Package.swift`:**
 
 ```swift
-.package(url: "https://github.com/klehmann/mindoodb-sdk-swift", exact: "0.0.1")     // and in the target: .product(name: "MindooDB", package: "mindoodb-sdk-swift")
+.package(url: "https://github.com/klehmann/mindoodb-sdk-swift", exact: "0.0.2")     // and in the target: .product(name: "MindooDB", package: "mindoodb-sdk-swift")
 ```
 
 ## First steps
@@ -45,6 +45,8 @@ devices of the same person. The password is in the keychain. Open the project an
 
 ## Good to know
 
+- The data is in the directory you name, as SQLite with SQLCipher. The password protects the private keys, from which the keys of
+  the databases come. [Where it is, the format, another password, backups](GUIDE.md#your-data-on-the-device).
 - The library adds about 22 MB to an app on the device, about 10 MB to its download.
 - It is a dynamic framework, which Xcode puts into the app by itself. A project that was not made from a template of Xcode needs
   `@executable_path/Frameworks` in *Runpath Search Paths*.

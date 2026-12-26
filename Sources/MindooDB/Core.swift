@@ -1159,6 +1159,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func changeDoc(db: String, id: String, update: String) throws 
     
     /**
+     * Of this device. The databases stay as they are.
+     */
+    func changePassword(old: String, new: String) throws 
+    
+    /**
      * The documents that changed after a place, each once and as it is now.
      * `{ "docs": [..], "next": place, "more": whether there is more now }`
      */
@@ -1356,6 +1361,8 @@ public protocol MindooProtocol: AnyObject, Sendable {
      */
     func waitingDevices() throws  -> [OwnDevice]
     
+    func walk(db: String, design: String, options: String) throws  -> ViewWalk
+    
     func watch(db: String, listener: ChangeListener) throws  -> Subscription
     
     /**
@@ -1537,6 +1544,19 @@ open func changeDoc(db: String, id: String, update: String)throws   {try rustCal
         FfiConverterString.lower(db),
         FfiConverterString.lower(id),
         FfiConverterString.lower(update),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Of this device. The databases stay as they are.
+     */
+open func changePassword(old: String, new: String)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_change_password(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(old),
+        FfiConverterString.lower(new),uniffiCallStatus
     )
 }
 }
@@ -2142,6 +2162,18 @@ open func waitingDevices()throws  -> [OwnDevice]  {
 })
 }
     
+open func walk(db: String, design: String, options: String)throws  -> ViewWalk  {
+    return try  FfiConverterTypeViewWalk_lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_walk(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterString.lower(design),
+        FfiConverterString.lower(options),uniffiCallStatus
+    )
+})
+}
+    
 open func watch(db: String, listener: ChangeListener)throws  -> Subscription  {
     return try  FfiConverterTypeSubscription_lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
         uniffiCallStatus in
@@ -2672,6 +2704,130 @@ public func FfiConverterTypeSyncListener_lift(_ handle: UInt64) throws -> SyncLi
 #endif
 @Sendable public func FfiConverterTypeSyncListener_lower(_ value: SyncListener) -> UInt64 {
     return FfiConverterTypeSyncListener.lower(value)
+}
+
+
+
+
+
+
+/**
+ * A place in a view, which moves. See `core::app::walk` for the requests, which are JSON as the answers.
+ */
+public protocol ViewWalkProtocol: AnyObject, Sendable {
+    
+    func ask(request: String) throws  -> String
+    
+}
+/**
+ * A place in a view, which moves. See `core::app::walk` for the requests, which are JSON as the answers.
+ */
+open class ViewWalk: ViewWalkProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_mindoodb_ffi_fn_clone_viewwalk(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_mindoodb_ffi_fn_free_viewwalk(handle, $0) }
+    }
+
+    
+
+    
+open func ask(request: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_viewwalk_ask(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(request),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeViewWalk: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = ViewWalk
+
+    public static func lift(_ handle: UInt64) throws -> ViewWalk {
+        return ViewWalk(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: ViewWalk) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ViewWalk {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ViewWalk, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeViewWalk_lift(_ handle: UInt64) throws -> ViewWalk {
+    return try FfiConverterTypeViewWalk.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeViewWalk_lower(_ value: ViewWalk) -> UInt64 {
+    return FfiConverterTypeViewWalk.lower(value)
 }
 
 
@@ -3652,6 +3808,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_change_doc() != 8839) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_change_password() != 26219) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_changes_since() != 29217) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3793,6 +3952,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_waiting_devices() != 30968) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_walk() != 4495) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_watch() != 12177) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3806,6 +3968,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_synclistener_progressed() != 35158) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_viewwalk_ask() != 54725) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_constructor_mindoo_create() != 51364) {

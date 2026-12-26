@@ -108,6 +108,11 @@ public struct Tenant: @unchecked Sendable {
 
     public var server: String? { core.server() }
     public var isAdmin: Bool { core.isAdmin() }
+    /// Only on this device, and nobody else learns of it. The data stays as it is: the password protects the keys to it.
+    /// If the app is ended meanwhile, either the old or the new one is right.
+    public func changePassword(from old: String, to new: String) async throws {
+        try await inBackground { try core.changePassword(old: old, new: new) }
+    }
     /// Puts the tenant on a server. `user` is the identity file of somebody who may create
     /// tenants there.
     public func publish(to url: URL, user: String? = nil, password: String? = nil) async throws {

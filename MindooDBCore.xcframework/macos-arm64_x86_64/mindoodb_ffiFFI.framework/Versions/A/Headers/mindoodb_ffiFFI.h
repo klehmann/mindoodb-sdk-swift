@@ -390,6 +390,11 @@ void uniffi_mindoodb_ffi_fn_method_mindoo_cancel_sync(uint64_t ptr, RustCallStat
 void uniffi_mindoodb_ffi_fn_method_mindoo_change_doc(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer update, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGE_PASSWORD
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGE_PASSWORD
+void uniffi_mindoodb_ffi_fn_method_mindoo_change_password(uint64_t ptr, RustBuffer old, RustBuffer new, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGES_SINCE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGES_SINCE
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_changes_since(uint64_t ptr, RustBuffer db, RustBuffer after, uint32_t limit, RustCallStatus *_Nonnull out_status
@@ -625,6 +630,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_view(uint64_t ptr, RustBuffer db
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_waiting_devices(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_WALK
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_WALK
+uint64_t uniffi_mindoodb_ffi_fn_method_mindoo_walk(uint64_t ptr, RustBuffer db, RustBuffer design, RustBuffer options, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_WATCH
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_WATCH
 uint64_t uniffi_mindoodb_ffi_fn_method_mindoo_watch(uint64_t ptr, RustBuffer db, uint64_t listener, RustCallStatus *_Nonnull out_status
@@ -683,6 +693,21 @@ void uniffi_mindoodb_ffi_fn_init_callback_vtable_synclistener(const UniffiVTable
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_SYNCLISTENER_PROGRESSED
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_SYNCLISTENER_PROGRESSED
 void uniffi_mindoodb_ffi_fn_method_synclistener_progressed(uint64_t ptr, RustBuffer progress, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_CLONE_VIEWWALK
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_CLONE_VIEWWALK
+uint64_t uniffi_mindoodb_ffi_fn_clone_viewwalk(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FREE_VIEWWALK
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FREE_VIEWWALK
+void uniffi_mindoodb_ffi_fn_free_viewwalk(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_VIEWWALK_ASK
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_VIEWWALK_ASK
+RustBuffer uniffi_mindoodb_ffi_fn_method_viewwalk_ask(uint64_t ptr, RustBuffer request, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_ASK_TO_JOIN
@@ -1072,6 +1097,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_change_doc(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGE_PASSWORD
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGE_PASSWORD
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_change_password(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGES_SINCE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGES_SINCE
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_changes_since(void
@@ -1354,6 +1385,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_waiting_devices(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_WALK
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_WALK
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_walk(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_WATCH
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_WATCH
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_watch(void
@@ -1381,6 +1418,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_write_file(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_SYNCLISTENER_PROGRESSED
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_SYNCLISTENER_PROGRESSED
 uint16_t uniffi_mindoodb_ffi_checksum_method_synclistener_progressed(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_VIEWWALK_ASK
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_VIEWWALK_ASK
+uint16_t uniffi_mindoodb_ffi_checksum_method_viewwalk_ask(void
     
 );
 #endif

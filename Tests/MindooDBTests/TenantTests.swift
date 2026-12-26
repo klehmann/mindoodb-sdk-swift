@@ -53,6 +53,64 @@ private func directory() -> URL {
     let open = try await people.view(design, page: ViewPage(toggled: [closed.rows[1].entry]))
     #expect(open.rows.map(\.place) == ["1", "2", "2.1", "2.2"] && open.rows[1].isOpen)
 
+    func rows(_ page: ViewPage) async throws -> [String?] {
+        try await people.view(design, page: page).rows.map { $0.value?.string ?? $0.values["name"]?.string }
+    }
+    #expect(try await rows(ViewPage(openLevels: 1, count: 2)) == ["France", "Cleo"])
+    #expect(try await rows(ViewPage(keys: .exactly("spain"))) == ["Spain"])
+    #expect(try await rows(ViewPage(category: "Spain", keys: .startingWith("b"))) == ["Ben"])
+    #expect(try await rows(ViewPage(keys: .between("G", nil))) == ["Spain"])
+    #expect(try await rows(ViewPage(allOpen: true, ids: [ada])) == ["Spain", "Zoe"])
+
+    // Step by step.
+    func label(_ r: ViewRow?) -> String? { r.map { $0.value?.string ?? $0.values["name"]?.string ?? "" } }
+    let nav = try await people.navigate(design)
+    #expect(try await [label(nav.next()), label(nav.next()), label(nav.next()), label(nav.current())] == ["France", "Spain", nil, "Spain"])
+    #expect(try await [label(nav.lastChild()), label(nav.previousSibling()), label(nav.parent()), label(nav.previousSibling())]
+        == ["Zoe", "Ben", "Spain", "France"])
+    try await nav.expandAll()
+    var all: [String?] = []
+    for try await row in nav.rows(backwards: true) { all.append(label(row)) }
+    #expect(all == ["Zoe", "Ben", "Spain", "Cleo", "France"])
+    let spain = try #require(try await nav.category(["Spain"]))
+    #expect(try await nav.children(of: spain).map(label) == ["Ben", "Zoe"])
+    #expect(try await nav.categories(.between("G", nil)).map(label) == ["Spain"])
+    let ben = try #require(try await nav.documents(of: spain, .startingWith("b")).first)
+    #expect(ben.path == ["Spain"] && ben.siblings == 2 && ben.isSelected == false)
+    try await nav.select(ben.entry, withCategories: true)
+    #expect(try await nav.selection().others == [ben.entry, spain.entry])
+    all = []
+    for try await row in nav.rows(selectedOnly: true) { all.append(label(row)) }
+    #expect(all == ["Spain", "Ben"])
+    #expect(try await label(nav.go(to: ben.place)) == "Ben")
+    let abe = try await people.create(["name": "Abe", "country": "Spain", "age": 5])
+    #expect(try await nav.update().added == 1)
+    #expect(try await nav.current()?.place == "2.2")
+    #expect(try await nav.documentIds(origin: "people").count == 4)
+    #expect(try await nav.sorted([ben.entry, .init(origin: "people", id: abe)]).map(\.id) == [abe, ben.id])
+    #expect(try await nav.rows(of: ben.entry).map(\.place) == ["2.2"])
+    #expect(try await nav.root().totals?["age"] == 120)
+    let list = try await people.merge(design, categories: [["Spain"], ["France"]])
+    let top = try await list.page(count: 3)
+    #expect(top.rows.map(label) == ["Abe", "Ben", "Cleo"])
+    #expect(try await list.page(after: top.next).rows.map(label) == ["Zoe"])
+    #expect(try await list.count() == 4)
+    #expect(try await label(list.go(toCursor: #require(top.rows[1].cursor))) == "Ben")
+    try await people.delete(abe)
+
+    _ = try await team["guests"].create(["name": "Gil", "country": "Spain", "age": 1])
+    var both = design
+    both.definition = ["columns": design.definition["columns"] ?? [], "sources": [["db": "people"], ["db": "guests"]]]
+    #expect(try await people.view(both, page: ViewPage(category: "Spain")).rows.map(\.origin) == ["people", "guests", "people"])
+
+    // Also from another tenant.
+    let south = try await Tenant.create(at: directory(), label: "South", name: "anna/south", password: "secret")
+    _ = try await south["people"].create(["name": "Sam", "country": "Spain", "age": 4])
+    both.definition = ["columns": design.definition["columns"] ?? [], "sources": [["db": "people"], ["db": "people", "tenant": .string(south.id), "origin": "south"]]]
+    let across = try await people.view(both, page: ViewPage(keys: .exactly("Spain"))).rows
+    #expect(across.first?.totals?["age"] == 80)
+    #expect(try await people.view(both, page: ViewPage(category: "Spain")).rows.map(\.origin) == ["people", "south", "people"])
+
     // The same for a view.
     var page = people.observeView(design).makeAsyncIterator()
     #expect(try await page.next()?.rows.count == 2)
@@ -86,6 +144,18 @@ private func directory() -> URL {
     await #expect(throws: MindooError.self) { try await Tenant.open(at: dir, password: "wrong") }
     _ = try await Tenant.open(at: dir, password: "secret")
     await #expect(throws: MindooError.self) { try await Tenant.askToJoin(at: directory(), link: "nonsense", name: "x", password: "y", device: "z") }
+}
+
+@Test func anotherPassword() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let team = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "old")
+    let id = try await team["notes"].create(["title": "Milk"])
+    await #expect(throws: MindooError.self) { try await team.changePassword(from: "wrong", to: "new") }
+    try await team.changePassword(from: "old", to: "new")
+    #expect(try await team["notes"].document(id)?["title"]?.string == "Milk")
+    await #expect(throws: MindooError.self) { try await Tenant.open(at: dir, password: "old") }
+    #expect(try await Tenant.open(at: dir, password: "new")["notes"].document(id)?["title"]?.string == "Milk")
 }
 
 @Test func filesInPieces() async throws {

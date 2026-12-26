@@ -47,6 +47,7 @@ final class NoteStore {
         state = .loading
         run(failed: .empty) { [self] in
             show(try await Tenant.create(at: directory, label: "Notes", name: name, password: Password.get()))
+            try leaveOutOfBackup()
         }
     }
     func join(link: String, name: String) {
@@ -55,7 +56,14 @@ final class NoteStore {
         run(failed: .empty) { [self] in
             let device = UIDevice.current.name
             state = .waiting(try await Tenant.askToJoin(at: directory, link: link, name: name, password: Password.get(), device: device))
+            try leaveOutOfBackup()
         }
+    }
+    /// The password stays on this device, so on another one nobody could open it.
+    private func leaveOutOfBackup() throws {
+        var values = URLResourceValues(), place = directory
+        values.isExcludedFromBackup = true
+        try place.setResourceValues(values)
     }
     func enter() {
         run { [self] in

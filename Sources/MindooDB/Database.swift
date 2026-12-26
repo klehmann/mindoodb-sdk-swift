@@ -79,18 +79,59 @@ public struct ViewPage: Encodable, Sendable {
     /// The categories somebody opened, or with `allOpen` those they closed.
     public var toggled: Set<ViewRow.Entry>
     public var allOpen: Bool
-    /// Only what is below this category.
+    /// Also open are the categories of so many levels.
+    public var openLevels = 0
+    /// Only what is below this category, such as `Spain\\Madrid`. No rows if there is none.
     public var category: String?
+    /// Of what is directly below `category`, or at the top.
+    public var keys: ViewKeys?
+    /// Only these documents and the categories they are in, whose totals stay those of all.
+    public var ids: [String]?
     /// `next` of the page before.
     public var after: String?
     public var count: Int
-    public init(toggled: Set<ViewRow.Entry> = [], allOpen: Bool = false, category: String? = nil, after: String? = nil, count: Int = 50) {
-        (self.toggled, self.allOpen, self.category, self.after, self.count) = (toggled, allOpen, category, after, count)
+    public init(toggled: Set<ViewRow.Entry> = [], allOpen: Bool = false, openLevels: Int = 0, category: String? = nil, keys: ViewKeys? = nil,
+                ids: [String]? = nil, after: String? = nil, count: Int = 50) {
+        (self.toggled, self.allOpen, self.openLevels, self.category) = (toggled, allOpen, openLevels, category)
+        (self.keys, self.ids, self.after, self.count) = (keys, ids, after, count)
+    }
+    enum CodingKeys: String, CodingKey { case toggled, allOpen, openLevels, category, ids, after, count, key, from, to, startsWith }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(toggled, forKey: .toggled)
+        try c.encode(allOpen, forKey: .allOpen)
+        try c.encode(openLevels, forKey: .openLevels)
+        try c.encodeIfPresent(category, forKey: .category)
+        try c.encodeIfPresent(ids, forKey: .ids)
+        try c.encodeIfPresent(after, forKey: .after)
+        try c.encode(count, forKey: .count)
+        switch keys {
+        case nil: break
+        case .exactly(let key): try c.encode(key, forKey: .key)
+        case .startingWith(let text): try c.encode(text, forKey: .startsWith)
+        case .between(let from, let to):
+            try c.encodeIfPresent(from, forKey: .from)
+            try c.encodeIfPresent(to, forKey: .to)
+        }
     }
 }
+/// Looks up rows by the value of a category, or by the first sorted column of documents. Texts compare
+/// without case and accents, dates are texts such as `2026-01-31T00:00:00.000Z`.
+public enum ViewKeys: Sendable {
+    case exactly(JSON)
+    case startingWith(String)
+    /// With both ends; nil is open.
+    case between(JSON?, JSON?)
+}
 public struct ViewRow: Decodable, Sendable, Identifiable {
-    public struct Entry: Codable, Hashable, Sendable { let origin: String; let id: String }
-    let origin: String
+    /// Names a document or a category in a view, also one that is not on the screen.
+    public struct Entry: Codable, Hashable, Sendable {
+        public let origin: String
+        public let id: String
+        public init(origin: String, id: String) { (self.origin, self.id) = (origin, id) }
+    }
+    /// The database of a document, unless the design has another name for it.
+    public let origin: String
     /// Of the document, or of the category.
     public let id: String
     public let isCategory: Bool
@@ -104,6 +145,14 @@ public struct ViewRow: Decodable, Sendable, Identifiable {
     public let totals: [String: Double]?
     public let children: Int
     public let descendants: Int
+    /// How many rows are on its level, with itself.
+    public let siblings: Int
+    /// The values of the categories around it, and its own.
+    public let path: [JSON]
+    /// From a `ViewNavigator`.
+    public let isSelected: Bool?
+    /// From a `MergedList`, for its `go(toCursor:)`.
+    public let cursor: String?
     /// For `toggled`.
     public var entry: Entry { Entry(origin: origin, id: id) }
 }
