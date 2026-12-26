@@ -1303,6 +1303,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
      */
     func label() throws  -> String
     
+    /**
+     * People, groups and rights: `{ "do": "members" }` and others, see `App::manage` in the core.
+     */
+    func manage(request: String) throws  -> String
+    
     func openFile(db: String, id: String, file: String) throws  -> FileReader
     
     /**
@@ -2004,6 +2009,19 @@ open func label()throws  -> String  {
         uniffiCallStatus in
     uniffi_mindoodb_ffi_fn_method_mindoo_label(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * People, groups and rights: `{ "do": "members" }` and others, see `App::manage` in the core.
+     */
+open func manage(request: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_manage(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(request),uniffiCallStatus
     )
 })
 }
@@ -3704,6 +3722,30 @@ public func FfiConverterTypeStorage_lift(_ buf: RustBuffer) throws -> Storage {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = UInt32?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt32.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
     typealias SwiftType = String?
 
@@ -3976,6 +4018,17 @@ public func requestToJoin(dir: String, name: String, password: String, device: S
 })
 }
 /**
+ * So many seconds the server wants to be left alone, see `App::seconds_to_wait`.
+ */
+public func secondsToWait(dir: String) -> UInt32?  {
+    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_func_seconds_to_wait(
+        FfiConverterString.lower(dir),uniffiCallStatus
+    )
+})
+}
+/**
  * Before there is a tenant in this directory.
  */
 public func setStorage(dir: String, storage: Storage)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
@@ -4034,6 +4087,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_request_to_join() != 38131) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_func_seconds_to_wait() != 39102) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_set_storage() != 59137) {
@@ -4178,6 +4234,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_label() != 32834) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_manage() != 61182) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_open_file() != 32599) {

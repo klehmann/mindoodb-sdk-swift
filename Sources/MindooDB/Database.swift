@@ -237,6 +237,12 @@ public struct Database: @unchecked Sendable {
     }
     public func delete(_ id: String) async throws { try await inBackground { try core.deleteDoc(db: name, id: id) } }
     public func undelete(_ id: String) async throws { try await inBackground { try core.undeleteDoc(db: name, id: id) } }
+    /// Whether the person at this device may do it, without doing it: for a button that is missing otherwise. `.create`
+    /// with the fields, others with the id of the document, `.change` also with the fields that change. Without them it is
+    /// about any document, and rules with conditions are left out.
+    public func can(_ what: AccessOperation, _ id: String? = nil, fields: JSON? = nil) async throws -> Bool {
+        try await core.manage(ManageRequest(do: "can", database: name, operation: what, id: id, fields: fields))
+    }
 
     // MARK: Queries
 

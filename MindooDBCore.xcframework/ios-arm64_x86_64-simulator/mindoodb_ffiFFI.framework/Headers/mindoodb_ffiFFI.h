@@ -555,6 +555,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_join_requests(uint64_t ptr, Rust
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_label(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_MANAGE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_MANAGE
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_manage(uint64_t ptr, RustBuffer request, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_OPEN_FILE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_OPEN_FILE
 uint64_t uniffi_mindoodb_ffi_fn_method_mindoo_open_file(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer file, RustCallStatus *_Nonnull out_status
@@ -768,6 +773,11 @@ int8_t uniffi_mindoodb_ffi_fn_func_has_tenant(RustBuffer dir, RustCallStatus *_N
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_REQUEST_TO_JOIN
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_REQUEST_TO_JOIN
 RustBuffer uniffi_mindoodb_ffi_fn_func_request_to_join(RustBuffer dir, RustBuffer name, RustBuffer password, RustBuffer device, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_SECONDS_TO_WAIT
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_SECONDS_TO_WAIT
+RustBuffer uniffi_mindoodb_ffi_fn_func_seconds_to_wait(RustBuffer dir, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_SET_STORAGE
@@ -1069,6 +1079,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_func_request_to_join(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_SECONDS_TO_WAIT
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_SECONDS_TO_WAIT
+uint16_t uniffi_mindoodb_ffi_checksum_func_seconds_to_wait(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_SET_STORAGE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_SET_STORAGE
 uint16_t uniffi_mindoodb_ffi_checksum_func_set_storage(void
@@ -1354,6 +1370,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_join_requests(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_LABEL
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_LABEL
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_label(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_MANAGE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_MANAGE
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_manage(void
     
 );
 #endif

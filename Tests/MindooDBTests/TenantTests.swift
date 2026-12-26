@@ -456,6 +456,34 @@ private let serverForAll = ProcessInfo.processInfo.environment["MINDOODB_SERVER_
     try await add(cleo, "D")
     for team in [cleo, ben, anna, tablet] { #expect(try await titles(team) == ["A", "B", "C", "D"]) }
 
+    // Groups and rights.
+    let administration = anna.administration
+    try await administration.addToGroup("Editors", ["Ben Miller/Acme"])
+    #expect(try await administration.groups().map { [$0.name] + $0.members } == [["editors", "cn=Ben Miller/o=Acme"]])
+    #expect(try await administration.access() == nil)
+    try await administration.setAccess(Access(change: false, delete: false, undelete: false))
+    #expect(try await administration.access(for: "notes") == Access(change: false, delete: false, undelete: false))
+    let conditions: [JSON] = [["key": "title", "op": "equals", "value": "A"]]
+    let rule = try await administration.setRule(AccessRule(.change, in: "notes", groups: ["Editors"], conditions: conditions))
+    let stored = try await administration.rules()
+    #expect(stored.map(\.id) == [rule] && stored[0].groups == ["Editors"] && stored[0].conditions == conditions)
+    #expect(try await administration.setRule(stored[0]) == rule)
+    #expect(try await administration.rules() == stored)
+    await #expect(throws: MindooError.self) { try await cleo.administration.deleteRule(rule) }
+    for team in [anna, ben, cleo] { try await team.sync("notes") }
+    let first = try await anna["notes"].query(sortBy: ["title"])[0].id
+    #expect(try await ben["notes"].can(.change, first, fields: ["title": "A"]))
+    #expect(try await !cleo["notes"].can(.change, first, fields: ["title": "A"]))
+    #expect(try await cleo["notes"].can(.create))
+    await #expect(throws: MindooError.self) { try await cleo["notes"].update(first, ["title": "Z"]) }
+    try await administration.clearAccess()
+    // Somebody leaves.
+    try await administration.removeMember("Cleo Jones/Acme", wipe: true)
+    let left = try await administration.members().first { $0.name == "cn=Cleo Jones/o=Acme" }!
+    #expect(!left.isMe && left.devices.map(\.isRemoved) == [true] && left.devices.map(\.shallWipe) == [true])
+    try await anna.sync()
+    await #expect(throws: MindooError.self) { try await cleo.sync() }
+
     // A device is taken back.
     try await ben.remove(ben.ownDevices()[0])
     try await ben.sync()
