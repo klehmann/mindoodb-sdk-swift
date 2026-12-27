@@ -480,6 +480,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_doc(uint64_t ptr, RustBuffer db,
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_doc_after(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer change, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DOCUMENTS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DOCUMENTS
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_documents(uint64_t ptr, RustBuffer db, RustBuffer request, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DRAFT_CHANGES
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_DRAFT_CHANGES
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_draft_changes(uint64_t ptr, RustBuffer draft, RustBuffer db, RustCallStatus *_Nonnull out_status
@@ -498,6 +503,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_drafts(uint64_t ptr, RustCallSta
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_EDIT_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_EDIT_DOC
 void uniffi_mindoodb_ffi_fn_method_mindoo_edit_doc(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer steps, RustBuffer since, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_EXPORT_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_EXPORT_DOCS
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_export_docs(uint64_t ptr, RustBuffer db, RustBuffer docs, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_FILE
@@ -523,6 +533,11 @@ uint64_t uniffi_mindoodb_ffi_fn_method_mindoo_follow_server(uint64_t ptr, uint64
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_HISTORY
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_HISTORY
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_history(uint64_t ptr, RustBuffer db, RustBuffer id, uint32_t from, uint32_t limit, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_IMPORT_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_IMPORT_DOCS
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_import_docs(uint64_t ptr, RustBuffer db, RustBuffer archive, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_INVITE
@@ -758,6 +773,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_viewwalk_ask(uint64_t ptr, RustBuffer r
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_ASK_TO_JOIN
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_ASK_TO_JOIN
 RustBuffer uniffi_mindoodb_ffi_fn_func_ask_to_join(RustBuffer dir, RustBuffer link, RustBuffer name, RustBuffer password, RustBuffer device, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_DELETE_AT
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_DELETE_AT
+void uniffi_mindoodb_ffi_fn_func_delete_at(RustBuffer dir, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_ENTER
@@ -1061,6 +1081,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_func_ask_to_join(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_DELETE_AT
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_DELETE_AT
+uint16_t uniffi_mindoodb_ffi_checksum_func_delete_at(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_ENTER
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_ENTER
 uint16_t uniffi_mindoodb_ffi_checksum_func_enter(void
@@ -1283,6 +1309,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_doc_after(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DOCUMENTS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DOCUMENTS
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_documents(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DRAFT_CHANGES
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_DRAFT_CHANGES
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_draft_changes(void
@@ -1304,6 +1336,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_drafts(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_EDIT_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_EDIT_DOC
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_edit_doc(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_EXPORT_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_EXPORT_DOCS
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_export_docs(void
     
 );
 #endif
@@ -1334,6 +1372,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_follow_server(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_HISTORY
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_HISTORY
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_history(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_IMPORT_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_IMPORT_DOCS
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_import_docs(void
     
 );
 #endif

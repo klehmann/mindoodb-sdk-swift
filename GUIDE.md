@@ -254,7 +254,9 @@ With the reach `network` nothing leaves the network. The other device must have 
 And in the sections below: [find words](#words), [find what means the same](#near-in-meaning), [find places](#near-on-the-map),
 [categories with totals](#categories-and-totals), also
 [across tenants](#across-tenants), [join documents](#documents-that-belong-together),
-[the history of a document](#history), [try out changes](#drafts), [attach files](#files-that-travel-with-your-documents),
+[the history of a document](#history), [try out changes](#drafts),
+[documents only for some people](#only-for-some-people), [copies](#copies-and-documents-in-a-file),
+[earlier states and conflicts](#as-it-was-and-at-the-same-time), [attach files](#files-that-travel-with-your-documents),
 [where the data is, and in which format](#your-data-on-the-device), [another password](#the-password).
 
 ### Which documents
@@ -284,6 +286,22 @@ try await db.enableSearch(in: ["title", "text"])
 let hits = try await db.search("invoice")                                   // ids, the best first
 let open = try await db.query(where: .field("open") == true, sortBy: [.relevance], text: "invoice")
 ```
+
+#### Words in files
+
+A PDF or a scan can be found by its words, too. MindooDB does not read such files itself: the app does, once for each file, and the words stay
+in the index of the device.
+
+```swift
+try await db.enableSearch(in: ["title"], files: true)
+try await db.readFiles { file in
+    guard file.mimeType == "application/pdf" else { return nil }
+    return PDFDocument(data: try await db.data(of: file.id, in: file.docId))?.string
+}
+let hits = try await db.search("invoice")
+```
+
+Call it before searching or after a sync; without new files it does nothing. If reading a file fails, it comes again the next time.
 
 ### Categories and totals
 
@@ -618,6 +636,54 @@ try await draft.commit()                                              // or disc
 
 `drafts()` has those that are still open, also after the app was closed.
 
+### Only for some people
+
+Who can read a database can read its documents. A document can have readers of its own instead. Everybody else, the administrator and the
+server included, only sees that there is one:
+
+```swift
+let id = try await notes.create(["title": "Salaries"], readers: ["Ben Miller/Acme"])
+try await notes.addReaders(["Carla Jones/Acme"], to: id)
+let people = try await notes.readers(of: id)     // nil for a document without readers of its own
+```
+
+Whoever creates it is always one of them, so `readers: []` is for this person alone. `removeReaders` keeps what comes from now on from
+somebody; what they have, they keep. If all readers lose their keys for good, nobody can open the document again.
+
+### Copies, and documents in a file
+
+`copy` takes a document to another database, also to one of another tenant that is open in the app:
+
+```swift
+let copy = try await notes.copy(id, to: team["archive"])
+try await notes.copy(id, to: team["archive"], keepingId: true, history: true)
+```
+
+Without options the copy is a new document as it is now. With its id and history it is the same document in another place: copying again
+brings what is new. `exportDocuments` puts documents with their history and files into bytes to keep, and `importDocuments` takes them in
+again. They are not encrypted.
+
+### As it was, and at the same time
+
+`asOf` is the database at an earlier time, for all calls that read:
+
+```swift
+let yesterday = db.asOf(Date.now.addingTimeInterval(-86_400))
+let then = try await yesterday.query(where: .field("open") == true)
+```
+
+It goes by the clocks of the devices. If somebody could gain from a wrong clock, say `confirmed`: then only what a server had received by
+that time counts.
+
+Texts and counters merge when two people change them at the same time. Of other values the document shows one, the same on all devices, and
+`conflicts` has the rest:
+
+```swift
+for conflict in try await db.conflicts(in: id) { print(conflict.field, conflict.values) }   // the one shown comes first
+```
+
+Setting the field again decides, and the conflict is gone.
+
 ## Values that merge
 
 Anna and Ben change the same document without a connection. What happens afterwards depends on the kind of value.
@@ -869,3 +935,5 @@ try await team.deleteFromDevice()
 Afterwards the device has to join again, as a new one. This fails, too, if there are unsent changes. It also fails on the device that founded
 the tenant, because only that one has the administrator's keys: without them nobody can let others in any more. `anyway` deletes it all the
 same. Your own files in the directory stay.
+
+If nobody knows the password any more, `Tenant.delete` takes the directory and needs none. It does not ask about unsent changes.

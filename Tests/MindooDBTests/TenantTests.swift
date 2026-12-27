@@ -322,6 +322,48 @@ private let invitation = ProcessInfo.processInfo.environment["MINDOODB_LINK"]
     await #expect(throws: MindooError.self) { try await new.query() }
 }
 
+@Test func moreWithDocuments() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    var team: Tenant? = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")
+    do {
+        let notes = team!["notes"], others = team!["others"], again = team!["again"]
+        let mine = try await notes.create(["title": "Mine"], readers: [])
+        #expect(try await notes.readers(of: mine)?.map(\.isDevice) == [false])
+        await #expect(throws: MindooError.self) { try await notes.addReaders(["nobody/team"], to: mine) }
+        let id = try await notes.create(["title": "One", "state": .atomic("new")])
+        #expect(try await notes.readers(of: id) == nil)
+
+        try await Task.sleep(for: .milliseconds(5))
+        let before = Date()
+        try await Task.sleep(for: .milliseconds(5))
+        let seen = try await notes.text("title", of: id)
+        for state in ["done", "late"] { try await notes.edit(id, since: seen) { $0.set("state", .atomic(state)) } }
+        let conflicts = try await notes.conflicts(in: id)
+        #expect(conflicts.map(\.field) == ["state"] && Set(conflicts[0].values) == ["done", "late"])
+        try await notes.update(id, ["state": .atomic("done")])
+        #expect(try await notes.conflicts(in: id).isEmpty)
+        #expect(try await notes.asOf(before).document(id)?["state"] == "new")
+        #expect(try await notes.asOf(before, confirmed: true).document(id) == nil)
+        await #expect(throws: MindooError.self) { try await notes.asOf(before).create([:] as JSON) }
+
+        let copy = try await notes.copy(id, to: others)
+        #expect(try await others.document(copy)?["title"] == "One" && copy != id)
+        #expect(try await notes.copy(id, to: others, keepingId: true, history: true) == id)
+        try await notes.addFile(to: id, Data([1, 2, 3]), name: "a.pdf", mimeType: "application/pdf")
+        #expect(try await again.importDocuments(notes.exportDocuments([id])) == [id])
+        #expect(try await again.files(of: id).map(\.size) == [3])
+
+        try await notes.enableSearch(files: true)
+        #expect(try await notes.readFiles { _ in throw CocoaError(.fileReadCorruptFile) } == 1)
+        #expect(try await notes.readFiles { "cucumber \(try await notes.data(of: $0.id, in: $0.docId).count) \($0.fileName)" } == 0)
+        #expect(try await notes.search("cucumber").map(\.id) == [id])
+    }
+    team = nil
+    try await Tenant.delete(at: dir)
+    #expect(!Tenant.exists(at: dir))
+}
+
 @Test func vectors() async throws {
     let dir = directory()
     defer { try? FileManager.default.removeItem(at: dir) }

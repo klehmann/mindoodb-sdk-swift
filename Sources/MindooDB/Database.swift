@@ -287,9 +287,11 @@ public struct Database: @unchecked Sendable {
         try await inBackground { try core.setFields(db: name, config: write(config)) }
     }
     /// Which fields can be searched on this device; none stands for all. To be said at each start.
-    /// `vectors` are fields for `Near`. Without others only these are searched.
-    public func enableSearch(in fields: [String] = [], vectors: [String] = []) async throws {
-        let config: JSON = ["include": .array(fields.map(JSON.string)), "vectors": .array(vectors.map(JSON.string))]
+    /// `vectors` are fields for `Near`. Without others only these are searched. `files`: also the words in files, which
+    /// the app reads with `readFiles`.
+    public func enableSearch(in fields: [String] = [], vectors: [String] = [], files: Bool = false) async throws {
+        let config: JSON = ["include": .array(fields.map(JSON.string)), "vectors": .array(vectors.map(JSON.string)),
+                            "attachments": .bool(files), "enabled": .bool(files)]
         try await inBackground { try core.setSearch(db: name, config: write(config)) }
     }
     /// The best documents first.

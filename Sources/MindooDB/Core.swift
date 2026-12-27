@@ -1242,6 +1242,12 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func docAfter(db: String, id: String, change: String) throws  -> String?
     
     /**
+     * Who may read a document, copies, conflicts and words in files: `{ "do": "readers", "id" }` and
+     * others, see `App::documents` in the core.
+     */
+    func documents(db: String, request: String) throws  -> String
+    
+    /**
      * What a draft changed, by database.
      */
     func draftChanges(draft: String, db: String?) throws  -> String
@@ -1262,6 +1268,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
      */
     func editDoc(db: String, id: String, steps: String, since: String?) throws 
     
+    /**
+     * Documents with their history and files. Not encrypted.
+     */
+    func exportDocs(db: String, docs: [String]) throws  -> Data
+    
     func file(db: String, id: String, file: String) throws  -> Data
     
     /**
@@ -1280,6 +1291,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
      * The changes of a document, the oldest first. `{ "changes": [..], "next": number or null }`
      */
     func history(db: String, id: String, from: UInt32, limit: UInt32) throws  -> String
+    
+    /**
+     * Returns the ids of the documents.
+     */
+    func importDocs(db: String, archive: Data) throws  -> [String]
     
     /**
      * A link with which people can ask to join, or only that person.
@@ -1821,6 +1837,21 @@ open func docAfter(db: String, id: String, change: String)throws  -> String?  {
 }
     
     /**
+     * Who may read a document, copies, conflicts and words in files: `{ "do": "readers", "id" }` and
+     * others, see `App::documents` in the core.
+     */
+open func documents(db: String, request: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_documents(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterString.lower(request),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * What a draft changed, by database.
      */
 open func draftChanges(draft: String, db: String?)throws  -> String  {
@@ -1875,6 +1906,20 @@ open func editDoc(db: String, id: String, steps: String, since: String?)throws  
         FfiConverterOptionString.lower(since),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * Documents with their history and files. Not encrypted.
+     */
+open func exportDocs(db: String, docs: [String])throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_export_docs(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterSequenceString.lower(docs),uniffiCallStatus
+    )
+})
 }
     
 open func file(db: String, id: String, file: String)throws  -> Data  {
@@ -1942,6 +1987,20 @@ open func history(db: String, id: String, from: UInt32, limit: UInt32)throws  ->
         FfiConverterString.lower(id),
         FfiConverterUInt32.lower(from),
         FfiConverterUInt32.lower(limit),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Returns the ids of the documents.
+     */
+open func importDocs(db: String, archive: Data)throws  -> [String]  {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_import_docs(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterData.lower(archive),uniffiCallStatus
     )
 })
 }
@@ -3980,6 +4039,16 @@ public func askToJoin(dir: String, link: String, name: String, password: String,
 })
 }
 /**
+ * Deletes what a tenant left in this directory, without its password. Nobody may have it open.
+ */
+public func deleteAt(dir: String)throws   {try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_func_delete_at(
+        FfiConverterString.lower(dir),uniffiCallStatus
+    )
+}
+}
+/**
  * None as long as nobody let this device in. After `request_to_join` it needs the server.
  */
 public func enter(dir: String, password: String, server: String?)throws  -> Mindoo?  {
@@ -4078,6 +4147,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_ask_to_join() != 34297) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_func_delete_at() != 42250) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_enter() != 24569) {
@@ -4191,6 +4263,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_doc_after() != 21794) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_documents() != 48263) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_draft_changes() != 6347) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -4201,6 +4276,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_edit_doc() != 40045) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_export_docs() != 24833) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_file() != 11488) {
@@ -4216,6 +4294,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_history() != 64689) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_import_docs() != 31637) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_invite() != 29856) {
