@@ -4073,6 +4073,21 @@ public func hasTenant(dir: String) -> Bool  {
 })
 }
 /**
+ * Makes this device one of somebody who has lost theirs. `help` is `[{ "text", "password" }]`, see `App::recover`.
+ */
+public func recover(dir: String, password: String, device: String, help: String, server: String?)throws  -> Mindoo?  {
+    return try  FfiConverterOptionTypeMindoo.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_func_recover(
+        FfiConverterString.lower(dir),
+        FfiConverterString.lower(password),
+        FfiConverterString.lower(device),
+        FfiConverterString.lower(help),
+        FfiConverterOptionString.lower(server),uniffiCallStatus
+    )
+})
+}
+/**
  * The same without a link. Returns a text for another device that can let this one in.
  */
 public func requestToJoin(dir: String, name: String, password: String, device: String)throws  -> String  {
@@ -4156,6 +4171,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_has_tenant() != 44481) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_func_recover() != 17865) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_request_to_join() != 38131) {

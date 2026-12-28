@@ -82,6 +82,7 @@ struct ManageRequest: Encodable {
     var group: String?, members: [String]?
     var database: String?, access: Access?, rule: AccessRule?
     var operation: AccessOperation?, id: String?, fields: JSON?
+    var reason: String?, code: String?, allow: Bool?, password: String?
 }
 extension Mindoo {
     func manage<T: Decodable>(_ request: ManageRequest) async throws -> T {

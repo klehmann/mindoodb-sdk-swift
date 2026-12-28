@@ -790,6 +790,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_func_enter(RustBuffer dir, RustBuffer password
 int8_t uniffi_mindoodb_ffi_fn_func_has_tenant(RustBuffer dir, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_RECOVER
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_RECOVER
+RustBuffer uniffi_mindoodb_ffi_fn_func_recover(RustBuffer dir, RustBuffer password, RustBuffer device, RustBuffer help, RustBuffer server, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_REQUEST_TO_JOIN
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_REQUEST_TO_JOIN
 RustBuffer uniffi_mindoodb_ffi_fn_func_request_to_join(RustBuffer dir, RustBuffer name, RustBuffer password, RustBuffer device, RustCallStatus *_Nonnull out_status
@@ -1096,6 +1101,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_func_enter(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_HAS_TENANT
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_HAS_TENANT
 uint16_t uniffi_mindoodb_ffi_checksum_func_has_tenant(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_RECOVER
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_RECOVER
+uint16_t uniffi_mindoodb_ffi_checksum_func_recover(void
     
 );
 #endif

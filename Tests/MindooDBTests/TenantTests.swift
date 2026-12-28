@@ -498,6 +498,41 @@ private let serverForAll = ProcessInfo.processInfo.environment["MINDOODB_SERVER_
     try await add(cleo, "D")
     for team in [cleo, ben, anna, tablet] { #expect(try await titles(team) == ["A", "B", "C", "D"]) }
 
+    // The administrator's key in parts.
+    #expect(try await anna.adminKey.state().access == .whole)
+    let sheet = try await anna.adminKey.share()
+    #expect(sheet.devices.count == 2 && sheet.devices.contains("Tablet"))
+    try await anna.adminKey.lock()
+    #expect(try await anna.adminKey.state().access == .locked && anna.isAdmin)
+    try await tablet.sync()
+    try await tablet.adminKey.ask("Let Dora in")
+    try await anna.sync()
+    let asked = try await anna.adminKey.requests()
+    #expect(asked.map { [$0.device, $0.reason] } == [["Tablet", "Let Dora in"]])
+    try await anna.adminKey.answer(asked[0], allow: true)
+    try await tablet.sync()
+    let open = try await tablet.adminKey.state()
+    #expect(open.access == .open && open.openUntil! > Date() && open.devices == sheet.devices)
+    try await anna.adminKey.open(sheet.code)
+    #expect(try await anna.adminKey.state().access == .open)
+    // All devices are lost, and two people help.
+    #expect(try await anna.recovery.contacts() == nil)
+    try await anna.recovery.setContacts(["Ben Miller/Acme", "Cleo Jones/Acme"])
+    let protection = try await anna.recovery.protection()
+    #expect(protection.hasContacts && !protection.hasSheet && protection.isProtected)
+    for team in [ben, cleo] { try await team.sync() }
+    #expect(try await ben.recovery.peopleToHelp() == ["cn=Anna Smith/o=Acme"])
+    let help = [try await ben.recovery.help("Anna Smith/Acme"), try await cleo.recovery.help("Anna Smith/Acme")]
+    var back = try await Tenant.recover(at: at("back"), password: "secret", device: "New phone", help: help)
+    if back == nil { back = try await enter("back") }
+    #expect(try await titles(back!) == ["A", "B", "C", "D"])
+    let contacts = try await back!.recovery.contacts()!
+    #expect(contacts.names.count == 2 && contacts.isActive && contacts.date.timeIntervalSinceNow > -600)
+    try await back!.recovery.removeContacts()
+    #expect(try await !back!.recovery.createSheet(password: "my first school").isEmpty)
+    #expect(try await back!.recovery.protection().hasSheet)
+    try await back!.recovery.removeSheets()
+
     // Groups and rights.
     let administration = anna.administration
     try await administration.addToGroup("Editors", ["Ben Miller/Acme"])

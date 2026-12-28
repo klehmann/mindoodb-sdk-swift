@@ -1,0 +1,76 @@
+import Foundation
+
+/// What this device can do as administrator.
+public struct AdminKeyState: Decodable, Sendable, Equatable {
+    public enum Access: String, Decodable, Sendable {
+        /// The person is no administrator.
+        case none
+        /// Everything: only this device has the key.
+        case whole
+        /// Another device of the person, or the sheet, has to open the key.
+        case locked
+        /// Another device was asked and has not answered yet.
+        case asked
+        /// The person said no there.
+        case refused
+        /// Everything, for a few minutes.
+        case open
+    }
+    public let access: Access
+    /// The labels of the devices with a part.
+    public let devices: [String]
+    private let until: Double?
+    /// If it is open.
+    public var openUntil: Date? { until.map { Date(timeIntervalSince1970: $0 / 1000) } }
+}
+public struct AdminKeySheet: Decodable, Sendable {
+    /// To print, best as a QR code: nobody can show it again.
+    public let code: String
+    /// The labels of the devices with a part.
+    public let devices: [String]
+}
+/// Another device of the person wants to act as administrator.
+public struct AdminKeyRequest: Decodable, Sendable, Identifiable {
+    public let id: String
+    /// The label of that device.
+    public let device: String
+    /// What for, as that device says.
+    public let reason: String
+}
+
+/// The key that makes a person administrator. At first it is whole on the device that founded the tenant, and is lost
+/// with it. Once it is shared, each device of the person has a part, and any two open it together, or one with the sheet.
+///
+/// ```swift
+/// let sheet = try await phone.adminKey.share()             // after a second device was added: print sheet.code
+///
+/// try await tablet.adminKey.ask("Let Ben in")              // later, to be administrator for five minutes
+/// try await phone.sync()
+/// for request in try await phone.adminKey.requests() {     // show it, and only if the person agrees:
+///     try await phone.adminKey.answer(request, allow: true)
+/// }
+/// try await tablet.sync()                                  // now adminKey.state() is open there
+/// ```
+public struct AdminKey: Sendable {
+    let core: Mindoo
+
+    public func state() async throws -> AdminKeyState { try await core.manage(ManageRequest(do: "adminKey")) }
+    /// Gives each device of the person a part, and returns a sheet to print: with it, one device alone can open the key,
+    /// also a new one after all others were lost. Nobody can show it again. It needs the server, a second device, and the
+    /// whole or an open key. Do it again after a device was lost, once that one is removed: all earlier parts and sheets
+    /// are worthless then. A device that is added while the key is open gets a part too.
+    public func share() async throws -> AdminKeySheet { try await core.manage(ManageRequest(do: "shareAdminKey")) }
+    /// Asks the other devices of the person to open the key here. They show the `reason`. After a `sync` there and one
+    /// here, `state` has the answer. Nobody answers after ten minutes.
+    public func ask(_ reason: String) async throws { try await core.order(ManageRequest(do: "askForAdminKey", reason: reason)) }
+    /// Opens the key with the code of the sheet.
+    public func open(_ code: String) async throws { try await core.order(ManageRequest(do: "openAdminKey", code: code)) }
+    /// Before the five minutes are over.
+    public func lock() async throws { try await core.order(ManageRequest(do: "lockAdminKey")) }
+    /// What the other devices of the person ask this one, after a `sync`.
+    public func requests() async throws -> [AdminKeyRequest] { try await core.manage(ManageRequest(do: "adminKeyRequests")) }
+    /// Let the person decide: whoever has the other device in hand is administrator then.
+    public func answer(_ request: AdminKeyRequest, allow: Bool) async throws {
+        try await core.order(ManageRequest(do: "answerAdminKey", id: request.id, allow: allow))
+    }
+}

@@ -113,6 +113,16 @@ public struct Tenant: @unchecked Sendable {
     public static func enter(at directory: URL, password: String, server: String? = nil) async throws -> Tenant? {
         try await inBackground { try MindooDB.enter(dir: directory.path, password: password, server: server).map(Tenant.init) }
     }
+    /// Makes this device one of somebody who has lost all of theirs, with the `help` of two contacts, see `Recovery.help`,
+    /// or with one sheet and its password. `password` is a new one for this device. Nil if the server wants to be left
+    /// alone: then go on with `enter`. Contacts are renewed: what the two gave is worthless afterwards.
+    public static func recover(at directory: URL, password: String, device: String, help: [Help], server: String? = nil,
+                               storage: Storage = .encrypted) async throws -> Tenant? {
+        try await inBackground {
+            try setStorage(dir: directory.path, storage: storage)
+            return try MindooDB.recover(dir: directory.path, password: password, device: device, help: write(help), server: server).map(Tenant.init)
+        }
+    }
 
     public var id: String { core.tenantId() }
     /// What people call the tenant. Only members can read it.
@@ -124,6 +134,7 @@ public struct Tenant: @unchecked Sendable {
     // MARK: The server
 
     public var server: String? { core.server() }
+    /// Also while the key is locked, see `adminKey`.
     public var isAdmin: Bool { core.isAdmin() }
     /// Only on this device, and nobody else learns of it. The data stays as it is: the password protects the keys to it.
     /// If the app is ended meanwhile, either the old or the new one is right.
@@ -206,6 +217,8 @@ public struct Tenant: @unchecked Sendable {
     public func isApproved() async throws -> Bool { try await inBackground { try core.isApproved() } }
     /// Members, groups and rights.
     public var administration: Administration { Administration(core: core) }
+    public var adminKey: AdminKey { AdminKey(core: core) }
+    public var recovery: Recovery { Recovery(core: core) }
     /// For comparing before another device approves this one.
     public var deviceCode: String { core.deviceCode() }
     public func waitingDevices() async throws -> [OwnDevice] { try await inBackground { try core.waitingDevices() } }
