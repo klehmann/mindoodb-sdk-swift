@@ -17,7 +17,9 @@ public struct Draft: Decodable, Sendable, Identifiable {
     var core: Mindoo! = nil
     private enum CodingKeys: CodingKey { case id, label, createdAt }
 
-    public subscript(database: String) -> Database { Database(core: core, name: "draft:\(id)/\(database)") }
+    public func database(_ name: String) -> Database { Database(core: core, name: "draft:\(id)/\(name)") }
+    /// `draft["notes"]` is short for `draft.database("notes")`.
+    public subscript(name: String) -> Database { database(name) }
 
     /// What it changed, by database.
     public func changes(in database: String? = nil) async throws -> [DraftChanges] {
@@ -44,9 +46,9 @@ public struct Draft: Decodable, Sendable, Identifiable {
 public enum DraftKind: String, Decodable, Sendable { case created, changed, deleted, unchanged }
 public struct DraftChanges: Decodable, Sendable {
     public struct Document: Decodable, Sendable, Identifiable {
-        public let docId: String
+        public let id: String
         public let kind: DraftKind
-        public var id: String { docId }
+        enum CodingKeys: String, CodingKey { case id = "docId", kind }
     }
     let dbId: String
     public var name: String { dbId }

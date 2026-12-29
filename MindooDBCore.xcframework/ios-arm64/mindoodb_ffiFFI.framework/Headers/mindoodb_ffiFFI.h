@@ -785,9 +785,19 @@ void uniffi_mindoodb_ffi_fn_func_delete_at(RustBuffer dir, RustCallStatus *_Nonn
 RustBuffer uniffi_mindoodb_ffi_fn_func_enter(RustBuffer dir, RustBuffer password, RustBuffer server, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_GUEST
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_GUEST
+RustBuffer uniffi_mindoodb_ffi_fn_func_guest(RustBuffer request, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_HAS_TENANT
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_HAS_TENANT
 int8_t uniffi_mindoodb_ffi_fn_func_has_tenant(RustBuffer dir, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_PANIC_WITH_PLACE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_PANIC_WITH_PLACE
+RustBuffer uniffi_mindoodb_ffi_fn_func_panic_with_place(RustBuffer message, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FUNC_RECOVER
@@ -1098,9 +1108,21 @@ uint16_t uniffi_mindoodb_ffi_checksum_func_enter(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_GUEST
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_GUEST
+uint16_t uniffi_mindoodb_ffi_checksum_func_guest(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_HAS_TENANT
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_HAS_TENANT
 uint16_t uniffi_mindoodb_ffi_checksum_func_has_tenant(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_PANIC_WITH_PLACE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_FUNC_PANIC_WITH_PLACE
+uint16_t uniffi_mindoodb_ffi_checksum_func_panic_with_place(void
     
 );
 #endif

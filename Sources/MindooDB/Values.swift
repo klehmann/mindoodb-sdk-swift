@@ -120,7 +120,7 @@ public struct Edits {
 
     /// The text reads like this afterwards. Only what differs is stored, so it merges with what others write.
     public mutating func write(_ text: String, to field: Field) { step("write", field, ["text": .string(text)]) }
-    public mutating func write(_ spans: [EditableText.Span], to field: Field) {
+    public mutating func writeSpans(_ spans: [EditableText.Span], to field: Field) {
         step("writeSpans", field, ["spans": .array(spans.map(\.json))])
     }
     /// For an editor that knows what was typed where.

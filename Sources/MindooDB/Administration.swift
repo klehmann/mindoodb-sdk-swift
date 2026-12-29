@@ -2,22 +2,22 @@ import Foundation
 
 /// Somebody who was let into the tenant, also after they were removed.
 public struct Member: Decodable, Sendable, Identifiable {
-    public struct Device: Decodable, Sendable, Identifiable {
-        public let id: String
-        public let label: String
-        /// It gets nothing any more: an administrator removed it, or the person did.
-        public let isRemoved: Bool
-        /// It shall delete the tenant when it connects next.
-        public let shallWipe: Bool
-        public let isThis: Bool
-    }
     public let name: String
     /// The person at this device.
     public let isMe: Bool
     /// Those that name the person. A group can be in others.
     public let groups: [String]
-    public let devices: [Device]
+    public let devices: [MemberDevice]
     public var id: String { name }
+}
+public struct MemberDevice: Decodable, Sendable, Identifiable {
+    public let id: String
+    public let label: String
+    /// It gets nothing any more: an administrator removed it, or the person did.
+    public let isRemoved: Bool
+    /// It shall delete the tenant when it connects next.
+    public let shallWipe: Bool
+    public let isThis: Bool
 }
 public struct MemberGroup: Decodable, Sendable, Identifiable {
     public let name: String
@@ -92,6 +92,76 @@ extension Mindoo {
     func order(_ request: ManageRequest) async throws { let _: JSON = try await manage(request) }
 }
 
+extension Mindoo {
+    /// The same, for what few need.
+    func ask<T: Decodable>(_ what: String, _ more: [String: (any Encodable & Sendable)?] = [:]) async throws -> T {
+        try await inBackground { try read(self.manage(request: write(request(what, more)))) }
+    }
+    func tell(_ what: String, _ more: [String: (any Encodable & Sendable)?] = [:]) async throws { let _: JSON = try await ask(what, more) }
+}
+func request(_ what: String, _ more: [String: (any Encodable & Sendable)?]) throws -> [String: JSON] {
+    var all: [String: JSON] = ["do": .string(what)]
+    for (name, value) in more { if let value { all[name] = try read(write(value)) } }
+    return all
+}
+func milliseconds(_ date: Date?) -> Int64? { date.map { Int64($0.timeIntervalSince1970 * 1000) } }
+
+/// Somebody whom the founder of the tenant made an administrator, at one device.
+public struct Admin: Decodable, Sendable, Identifiable {
+    public enum Status: String, Decodable, Sendable {
+        /// The time has not come.
+        case scheduled
+        case active
+        /// Active, and the end is set.
+        case ending
+        case ended
+    }
+    public let id: String
+    public let name: String
+    /// What the device is called.
+    public let label: String
+    public let status: Status
+    public let isThis: Bool
+    private let since: Double, end: Double?
+    public var from: Date { Date(timeIntervalSince1970: since / 1000) }
+    public var until: Date? { end.map { Date(timeIntervalSince1970: $0 / 1000) } }
+    enum CodingKeys: String, CodingKey { case id, name, label, status, isThis, since = "from", end = "until" }
+}
+/// Who asks to become an administrator.
+public struct AdminRequest: Decodable, Sendable {
+    public let name: String
+    /// What the device is called.
+    public let label: String
+    /// To compare with the one on their screen.
+    public let code: String
+}
+/// Documents that all devices and servers erase.
+public struct Purge: Decodable, Sendable, Identifiable {
+    public let id: String
+    public let database: String
+    public let documents: [String]
+    public let reason: String?
+    private let at: Double
+    public var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    enum CodingKeys: String, CodingKey { case id, database, documents, reason, at = "date" }
+}
+/// A server that says when it received something.
+public struct TrustedServer: Decodable, Sendable, Identifiable {
+    public let id: String
+    /// Nil if nobody noted it.
+    public let url: String?
+}
+public struct GroupMail: Decodable, Sendable, Equatable {
+    public let group: String
+    public let address: String
+}
+/// Its databases are `tmail_<id>` for mail and `tcal_<id>` for appointments, which only the group can read. Others can put
+/// something in.
+public struct TeamMailbox: Decodable, Sendable, Identifiable {
+    public let group: String
+    public let id: String
+}
+
 /// Who is in the tenant, in which groups, and what they may do. Members can read all of it, only administrators can
 /// change it, and others get it with the next `sync` on both sides.
 ///
@@ -108,11 +178,11 @@ public struct Administration: Sendable {
     public func members() async throws -> [Member] { try await core.manage(ManageRequest(do: "members")) }
     /// Takes one device away from somebody, or all. It gets nothing any more, and nothing new from it counts. It keeps what
     /// it has, unless you `wipe` it: then it deletes the tenant when it connects next. Also for a device that is out already.
-    public func removeMember(_ name: String, device: Member.Device? = nil, wipe: Bool = false) async throws {
+    public func removeMember(_ name: String, device: MemberDevice? = nil, wipe: Bool = false) async throws {
         try await core.order(ManageRequest(do: "removeMember", name: name, device: device?.id, wipe: wipe))
     }
     /// As long as the device has not connected. It stays removed.
-    public func cancelWipe(_ name: String, device: Member.Device? = nil) async throws {
+    public func cancelWipe(_ name: String, device: MemberDevice? = nil) async throws {
         try await core.order(ManageRequest(do: "cancelWipe", name: name, device: device?.id))
     }
 
@@ -147,4 +217,67 @@ public struct Administration: Sendable {
         try await core.manage(ManageRequest(do: "setRule", rule: rule))
     }
     public func deleteRule(_ id: String) async throws { try await core.order(ManageRequest(do: "deleteRule", id: id)) }
+
+    // MARK: Further administrators
+
+    /// Makes this device a key of its own to administer the tenant with. Send the answer to whoever founded the tenant, who
+    /// gives it to `addAdmin`. It counts after a `sync` there and then here. Asking again gives the same key. `device` is what
+    /// people call this device, `password` that of the tenant here.
+    public func requestToBeAdmin(device: String, password: String) async throws -> String {
+        try await core.ask("requestToBeAdmin", ["label": device, "password": password])
+    }
+    /// Who asks. Compare the code with the one on their screen before `addAdmin`.
+    public func readAdminRequest(_ request: String) async throws -> AdminRequest { try await core.ask("readAdminRequest", ["request": request]) }
+    /// They may do all that the founder can, but not make others administrators or decide which servers are trusted.
+    /// `from`: not before that time.
+    public func addAdmin(_ request: String, from: Date? = nil) async throws {
+        try await core.tell("addAdmin", ["request": request, "from": milliseconds(from)])
+    }
+    /// Those whom the founder added, also after their time is over.
+    public func admins() async throws -> [Admin] { try await core.ask("admins") }
+    /// From `date` on, or at once, what they do as administrator does not count any more. What they did stays.
+    public func endAdmin(_ admin: Admin, date: Date? = nil) async throws {
+        try await core.tell("endAdmin", ["id": admin.id, "at": milliseconds(date)])
+    }
+    /// Takes the end back, also one that has passed: then they are administrator again from now on.
+    public func resumeAdmin(_ admin: Admin) async throws { try await core.tell("resumeAdmin", ["id": admin.id]) }
+
+    // MARK: Databases and servers
+
+    /// Erases documents with their history and files, here at once, and on servers and all other devices when they sync.
+    /// Nothing brings them back. Returns the id of the order.
+    @discardableResult public func purge(_ database: String, documents: [String], reason: String? = nil) async throws -> String {
+        try await core.ask("purge", ["database": database, "documents": documents, "reason": reason])
+    }
+    /// What administrators had erased, the latest first.
+    public func purges() async throws -> [Purge] { try await core.ask("purges") }
+    /// For devices and servers that have not done it yet. What is erased stays erased there, but a device that still has a
+    /// document brings it back.
+    public func cancelPurge(_ purge: Purge) async throws { try await core.tell("cancelPurge", ["id": purge.id]) }
+    /// Nil: everybody in the tenant can start a database.
+    public func allowedDatabases() async throws -> [String]? { try await core.ask("allowedDatabases") }
+    /// From now on, everybody, also administrators, can only open and sync these databases. What is there already in others
+    /// stays where it is. Nil: all.
+    public func setAllowedDatabases(_ databases: [String]?) async throws { try await core.tell("setAllowedDatabases", ["databases": databases]) }
+    /// Those whose word counts for when something was written, see `Database.asOf` with `confirmed`. `publish` adds the
+    /// server of the tenant.
+    public func trustedServers() async throws -> [TrustedServer] { try await core.ask("trustedServers") }
+    /// Asks the server at this address for its key. Only for whoever founded the tenant.
+    public func trustServer(_ url: URL) async throws { try await core.tell("trustServer", ["url": url.absoluteString]) }
+    /// Its word does not count any more for what comes from now on.
+    public func distrustServer(_ server: TrustedServer) async throws { try await core.tell("distrustServer", ["id": server.id]) }
+
+    // MARK: Mail of groups
+
+    /// Where mail for all members of a group goes.
+    public func groupMails() async throws -> [GroupMail] { try await core.ask("groupMails") }
+    /// Nil takes the address away.
+    public func setGroupMail(_ group: String, _ address: String?) async throws {
+        try await core.tell("setGroupMail", ["group": group, "address": address])
+    }
+    public func teamMailboxes() async throws -> [TeamMailbox] { try await core.ask("teamMailboxes") }
+    /// Gives a group the databases of a `TeamMailbox`. Returns the id. One that is there stays.
+    @discardableResult public func createTeamMailbox(_ group: String) async throws -> String { try await core.ask("createTeamMailbox", ["group": group]) }
+    /// Nobody can read its databases any more.
+    public func removeTeamMailbox(_ group: String) async throws { try await core.tell("removeTeamMailbox", ["group": group]) }
 }

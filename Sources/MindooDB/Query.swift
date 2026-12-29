@@ -30,13 +30,13 @@ public struct Filter: Sendable {
 
     /// Upper and lower case are the same.
     public func contains(_ part: Filter) -> Filter { Self.operation("contains", self, part) }
-    public func hasPrefix(_ start: Filter) -> Filter { Self.operation("startsWith", self, start) }
-    public func hasSuffix(_ end: Filter) -> Filter { Self.operation("endsWith", self, end) }
-    public func isOne(of values: Filter...) -> Filter {
+    public func startsWith(_ start: Filter) -> Filter { Self.operation("startsWith", self, start) }
+    public func endsWith(_ end: Filter) -> Filter { Self.operation("endsWith", self, end) }
+    public func isOneOf(_ values: Filter...) -> Filter {
         values.map { self == $0 }.reduce(.value(false)) { $0 || $1 }
     }
     public var exists: Filter { Self.operation("exists", self) }
-    public var lowercased: Filter { Self.operation("lower", self) }
+    public var lowercase: Filter { Self.operation("lower", self) }
 }
 extension Filter: ExpressibleByStringLiteral, ExpressibleByStringInterpolation, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral, ExpressibleByBooleanLiteral {
     public init(stringLiteral s: String) { self = .value(.string(s)) }

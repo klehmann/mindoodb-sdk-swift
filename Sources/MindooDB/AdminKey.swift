@@ -19,6 +19,8 @@ public struct AdminKeyState: Decodable, Sendable, Equatable {
     public let access: Access
     /// The labels of the devices with a part.
     public let devices: [String]
+    /// It is the key of whoever founded the tenant, which can make others administrators, and not one of this device alone.
+    public let isFounder: Bool
     private let until: Double?
     /// If it is open.
     public var openUntil: Date? { until.map { Date(timeIntervalSince1970: $0 / 1000) } }

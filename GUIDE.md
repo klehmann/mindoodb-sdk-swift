@@ -93,7 +93,7 @@ somebody who found the link. A request that came through a link for one person h
 ```swift
 for request in try await team.joinRequests() {
     print(request.name, request.device, request.code)
-    try await team.decide(request, accept: true)
+    try await team.decideRequest(request, accept: true)
 }
 ```
 
@@ -134,7 +134,7 @@ on it gets nothing any more, and what it has it keeps. If it was stolen, the adm
 itself, and can have the tenant deleted from it.
 
 ```swift
-for device in try await phone.ownDevices() where device.label == "Anna's iPad" { try await phone.remove(device) }
+for device in try await phone.ownDevices() where device.label == "Anna's iPad" { try await phone.removeOwnDevice(device) }
 try await phone.sync()
 ```
 
@@ -226,7 +226,7 @@ let text = try await Tenant.requestToJoin(at: directory, name: "Ben Miller/Acme"
 
 // Anna, who founded the tenant:
 let request = try await team.readRequest(text)
-if userConfirmed(request.device, request.code) { try await team.decide(request, accept: true) }
+if userConfirmed(request.device, request.code) { try await team.decideRequest(request, accept: true) }
 
 // Ben, once she did:
 let bens = try await Tenant.enter(at: directory, password: password, server: "https://db.example.com")
@@ -242,7 +242,7 @@ if try await !tablet.isApproved() { show(tablet.deviceCode) }
 // On the phone:
 try await phone.sync()
 for device in try await phone.waitingDevices() where userConfirmed(device.label, device.code) {
-    try await phone.decide(device, approve: true)
+    try await phone.decideDevice(device, approve: true)
 }
 try await phone.sync()   // and then on the tablet
 ```
@@ -285,6 +285,58 @@ From then on the device gets nothing any more, and nothing new from it counts. W
 tenant when it connects next, and its `sync` fails with a message that says so. A device that never connects again keeps what it has.
 `members()` shows both for each device, also for those that people took back themselves, and `cancelWipe` changes your mind.
 
+### Several administrators
+
+Whoever founded the tenant can make other people administrators, each at one device with a key of its own. They can do all that the founder
+can, but not make others administrators or decide which servers are trusted. Ben asks, and Anna gives it to him:
+
+```swift
+let request = try await ben.administration.requestToBeAdmin(device: "Ben's Mac", password: password)
+
+let asked = try await anna.administration.readAdminRequest(request)      // asked.code: the same as on Ben's screen?
+try await anna.administration.addAdmin(request)
+try await anna.sync()                                                    // and then Ben
+
+if let admin = try await anna.administration.admins().first {
+    try await anna.administration.endAdmin(admin, date: lastDay)         // without a date: at once
+}
+```
+
+What somebody did as administrator stays when their time is over. `resumeAdmin` gives it back. This is not
+[the same key at several devices](#an-administrator-with-more-than-one-device), which is for the founder alone.
+
+### What administrators can do besides
+
+|  |  |
+| --- | --- |
+| erase documents everywhere | `purge("notes", documents: ids)` |
+| allow only some databases | `setAllowedDatabases(["notes"])` |
+| trust another server | `trustServer(url)` |
+
+- **`purge` is for good.** `delete` leaves the history, so that `undelete` works. `purge` erases documents with their history and files, here
+  at once, and on the server and all other devices with their next sync. Nothing brings them back. `purges` has what was erased.
+- **Allowed databases.** Without a list, everybody can start a database by writing to it. With one, everybody, also administrators, can only
+  open and sync those.
+- **Trusted servers** are those whose word counts for when something was written, see
+  [`confirmed`](#as-it-was-and-at-the-same-time). `publish` adds the server of the tenant.
+
+### Apps, databases and services for people
+
+`provisioning` has what administrators decide for the programs of the others. MindooDB Haven follows it, and your program can, too. Here all
+in the group Sales get a database without looking for it:
+
+```swift
+let sales = Audience(groups: ["Sales"])
+try await team.provisioning.publishSyncSetup(SyncSetup(id: "sales", databases: ["customers"], audience: sales))
+
+// At the start, on every device:
+let mine = try await team.provisioning.myDatabases()
+try await team.sync(mine.map(\.database))
+```
+
+`publishApp` and `myApps` do the same for apps, `setService` and `service` for language models, calls and event pages. No server enforces
+any of this: use [rights](#groups-rights-and-people-who-leave) for what people must not see or do.
+
 ### Sync, and how far it is
 
 Call `sync` when the app starts, when it comes to the front, and when the server says that there is something new. The first sync of
@@ -313,7 +365,7 @@ do not need it any more.
 ```swift
 try await team.startDirect(label: "Anna's iPhone")     // .network: only in the same network
 for device in try await team.devices() where device.isNearby {
-    try await team.sync(with: device, "shopping")
+    try await team.syncWith(device, "shopping")
 }
 ```
 
@@ -336,7 +388,8 @@ And in the sections below: [find words](#words), [find what means the same](#nea
 [categories with totals](#categories-and-totals), also
 [across tenants](#across-tenants), [join documents](#documents-that-belong-together),
 [the history of a document](#history), [try out changes](#drafts),
-[documents only for some people](#only-for-some-people), [copies](#copies-and-documents-in-a-file),
+[documents only for some people](#only-for-some-people), [links for guests](#links-for-guests),
+[copies](#copies-and-documents-in-a-file),
 [earlier states and conflicts](#as-it-was-and-at-the-same-time), [attach files](#files-that-travel-with-your-documents),
 [where the data is, and in which format](#your-data-on-the-device), [another password](#the-password).
 
@@ -408,7 +461,7 @@ in the index of the device.
 try await db.enableSearch(in: ["title"], files: true)
 try await db.readFiles { file in
     guard file.mimeType == "application/pdf" else { return nil }
-    return PDFDocument(data: try await db.data(of: file.id, in: file.docId))?.string
+    return PDFDocument(data: try await db.readFile(file.id, of: file.docId))?.string
 }
 let hits = try await db.search("invoice")
 ```
@@ -467,7 +520,7 @@ Keep the `entry` of each category that somebody opens in a set, and give it as `
 come and go. `allOpen` turns it around: everything is open but those in the set. `openLevels: 1` opens the first level, whatever is in it.
 
 ```swift
-var toggled: Set<ViewRow.Entry> = []
+var toggled: Set<EntryId> = []
 func tap(_ row: ViewRow) { toggled.formSymmetricDifference([row.entry]) }                // opens it, or closes it
 
 let first = try await people.view(byCountry, page: ViewPage(toggled: toggled, count: 100))
@@ -506,7 +559,7 @@ let part = try await people.view(byCountry, page: ViewPage(allOpen: true, keys: 
 Finding them does not read the rest of the view.
 
 ```swift
-let found = try await people.search("tea", limit: 200).map(\.docId)
+let found = try await people.search("tea", limit: 200).map(\.id)
 let page = try await people.view(byCountry, page: ViewPage(allOpen: true, ids: found))
 ```
 
@@ -538,10 +591,10 @@ Each step answers with the row it is at then, or with nothing if there is none. 
 | --- | --- |
 | Rows that are open, up and down | `first`, `last`, `next`, `previous`, `read`, `rows` |
 | By the tree, open or not | `parent`, `firstChild`, `lastChild`, `nextSibling`, `previousSibling` |
-| To a `place`, or only look | `go(to:)`; `current`, `row(at:)` |
+| To a `place`, or only look | `goTo`; `current`, `rowAt` |
 | Without moving | `category`, `children`, `categories`, `documents`, `root` |
-| Of documents: everywhere it is, in order, ids | `rows(of:)`, `sorted`, `documentIds`, `origins` |
-| What is open | `expand`, `collapse`, `expandAll`, `collapseAll`, `expand(levels:)`, `expansion`, `setExpansion` |
+| Of documents: everywhere it is, in order, ids | `rowsOf`, `sorted`, `documentIds`, `origins` |
+| What is open | `expand`, `collapse`, `expandAll`, `collapseAll`, `expandLevels`, `expansion`, `setExpansion` |
 | What is selected | `select`, `deselect`, `selectAll`, `deselectAll`, `selection`, `setSelection`, `nextSelected`, `previousSelected` |
 
 `navigate` can be told to see less: `category` for what is below one, `only` for categories or for documents, `ids` for some documents
@@ -722,7 +775,7 @@ The document as it was after a change, only to look at:
 
 ```swift
 // change: the one somebody picked in the history
-let before = try await db.document(id, after: change, as: Item.self)
+let before = try await db.documentAfter(id, change, as: Item.self)
 print(before?.title ?? "")
 ```
 
@@ -779,6 +832,42 @@ let people = try await notes.readers(of: id)     // nil for a document without r
 
 Whoever creates it is always one of them, so `readers: []` is for this person alone. `removeReaders` keeps what comes from now on from
 somebody; what they have, they keep. If all readers lose their keys for good, nobody can open the document again.
+
+#### A key for a group of documents
+
+With readers, each document has its own list. If the same people read many documents, give them a key, which has one list for all of them.
+Only administrators can make one, but it stays closed even to them if they are not among the people:
+
+```swift
+try await team.keys.create("board", title: "The board", people: ["Ben Miller/Acme"])
+try await notes.create(["title": "New office"], key: "board")
+try await team.keys.setForDatabase("minutes", "board")           // for all new documents there
+```
+
+The person at this device always has it, too. `share` gives it to somebody else, who can then also read what was written before. `unshare`
+takes it back: their devices delete it, and what the others write from then on has a new one. `setForDatabase` needs limits, see
+[`setAccess`](#groups-rights-and-people-who-leave).
+
+### Links for guests
+
+Somebody who is not in the tenant can read one document, or hand some in, with a link and a PIN. An administrator allows it once:
+
+```swift
+try await team.guests.setAccess(GuestAccess())                   // at most 90 days and 25 MB for a link
+let made = try await team.guests.createReadLink("reports", id, name: "Anna Smith", pin: pin, days: 14, limit: 5)
+
+// The guest, without a tenant:
+let content = try await Guests.open(made.link, pin: pin)
+print(content.fields["title"]?.string ?? "", content.files.count)
+```
+
+- **The link has the key**, so the server cannot read what it hands out. Put it after the `#` of an address of yours: browsers do not send
+  that part. Send the PIN another way.
+- **A read link shows a copy** of the document and its files as they are now. Later changes do not get into it.
+- **`createUploadLink`** is for the other direction. What guests hand in with `Guests.send` gets into a database whose name starts with
+  `gfolders_`, readable only for you and the readers you name.
+- **`usage`** asks the server how often a link was used, `revoke` ends it at once. After too many wrong PINs a link is locked until
+  `setPin`. The guest gets `GuestRefused` then, with the attempts that are left.
 
 ### Copies, and documents in a file
 
@@ -876,12 +965,13 @@ pieces, and only a few MB of it are in memory.
 
 |  |  |
 | --- | --- |
-| Add a file from disk | `addFile(to: doc, from: url, mimeType:)` |
-| Add what comes piece by piece | `addFile(to: doc, from: pieces, …)` |
-| Add more at the end | `append(to: id, of: doc, from:)` |
-| Read all of it | `data(of: id, in: doc)` |
-| Read here and there | `open(id, of: doc).read(at:count:)` |
-| Read piece by piece | `open(id, of: doc).pieces()` |
+| Add a file from disk | `addFileFrom(url, to: doc, mimeType:)` |
+| Add what is in memory | `addFile(data, to: doc, …)` |
+| Add what comes piece by piece | `addFileStream(pieces, to: doc, …)` |
+| Add more at the end | `appendToFile(id, of: doc, pieces)` |
+| Read all of it | `readFile(id, of: doc)` |
+| Read here and there | `openFile(id, of: doc).read(at:count:)` |
+| Read piece by piece | `openFile(id, of: doc).pieces()` |
 
 Bytes in the middle of a file cannot be replaced. Add the new version and remove the old one; the history of the document still has both.
 
@@ -890,11 +980,11 @@ Bytes in the middle of a file cannot be replaced. Add the new version and remove
 ```swift
 let trips = team["trips"]
 let trip = try await trips.create(["title": "Lisbon"])
-let id = try await trips.addFile(to: trip, jpeg, name: "tram.jpg", mimeType: "image/jpeg")
+let id = try await trips.addFile(jpeg, to: trip, name: "tram.jpg", mimeType: "image/jpeg")
 
 // On every device after a sync:
 for file in try await trips.files(of: trip) { print(file.fileName, file.size) }
-let image = UIImage(data: try await trips.data(of: id, in: trip))
+let image = UIImage(data: try await trips.readFile(id, of: trip))
 ```
 
 ### A download, straight into the database
@@ -903,7 +993,7 @@ It never lies unencrypted on the disk. If the connection breaks, nothing of the 
 
 ```swift
 let (bytes, _) = try await URLSession.shared.bytes(from: url)
-try await trips.addFile(to: trip, from: bytes.inPieces(), name: "map.pdf", mimeType: "application/pdf")
+try await trips.addFileStream(bytes.inPieces(), to: trip, name: "map.pdf", mimeType: "application/pdf")
 ```
 
 ### A video that can be wound forward
@@ -949,15 +1039,15 @@ final class Film: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     }
 }
 
-let film = Film(try await trips.open(id, of: trip), type: .mpeg4Movie)
+let film = Film(try await trips.openFile(id, of: trip), type: .mpeg4Movie)
 let player = AVPlayer(playerItem: AVPlayerItem(asset: film.asset))
 ```
 
 ### A recording that grows
 
 ```swift
-let id = try await trips.addFile(to: trip, Data(), name: "track.gpx", mimeType: "application/gpx+xml")
-try await trips.append(to: id, of: trip, from: AsyncStream { $0.yield(points); $0.finish() })   // points is a Data
+let id = try await trips.addFile(Data(), to: trip, name: "track.gpx", mimeType: "application/gpx+xml")
+try await trips.appendToFile(id, of: trip, AsyncStream { $0.yield(points); $0.finish() })   // points is a Data
 ```
 
 Each `append` is a change of the document, so collect a few seconds of it and not every line.
@@ -1009,8 +1099,8 @@ name and the address of the server.
 Leave the files to MindooDB. Another program that writes to them would break the chain of signed changes, and their layout may change with
 a version.
 
-`create` and `askToJoin` can also keep the store without SQLCipher (`storage`, *plain* or *files*), so that MindooDB for Node.js can open it
-too. Documents and files are encrypted then as well, but their ids, times and authors can be read.
+`create` and `askToJoin` can also keep the store without SQLCipher (`storage`, *plain* or *files*), so that programs with the npm package
+`mindoodb` can open it too. Documents and files are encrypted then as well, but their ids, times and authors can be read.
 
 ### The password
 

@@ -32,11 +32,11 @@ public final class ViewNavigator: Sendable {
     public func nextSelected() async throws -> ViewRow? { try await core.row("nextSelected") }
     public func previousSelected() async throws -> ViewRow? { try await core.row("prevSelected") }
     /// To a `place` such as `2.1.4`, also below closed categories.
-    public func go(to place: String) async throws -> ViewRow? { try await core.row("goTo", ["place": .string(place)]) }
+    public func goTo(_ place: String) async throws -> ViewRow? { try await core.row("goTo", ["place": .string(place)]) }
 
     // MARK: Rows, without going there
 
-    public func row(at place: String) async throws -> ViewRow? { try await core.row("at", ["place": .string(place)]) }
+    public func rowAt(_ place: String) async throws -> ViewRow? { try await core.row("at", ["place": .string(place)]) }
     /// By the values on the way to it, such as `["Spain", "Madrid"]`, or `[2026, 1]`.
     public func category(_ path: [JSON]) async throws -> ViewRow? { try await core.row("findCategory", ["path": .array(path)]) }
     /// What all rows together are: its `totals` and `descendants` are those of the view.
@@ -51,7 +51,7 @@ public final class ViewNavigator: Sendable {
     /// Those of the documents directly below a category, or at the top, that have these values in the first sorted column.
     public func documents(of row: ViewRow? = nil, _ keys: ViewKeys) async throws -> [ViewRow] { try await children(row, false, keys) }
     /// Everywhere a document is in the view.
-    public func rows(of document: ViewRow.Entry) async throws -> [ViewRow] { try await core.ask("places", ["document": json(document)]) }
+    public func rowsOf(_ document: EntryId) async throws -> [ViewRow] { try await core.ask("places", ["document": json(document)]) }
 
     // MARK: Many rows
 
@@ -79,7 +79,7 @@ public final class ViewNavigator: Sendable {
     // MARK: Ids
 
     /// These documents in the order of the view, each once. Those that are not in it are left out.
-    public func sorted(_ documents: [ViewRow.Entry]) async throws -> [ViewRow.Entry] {
+    public func sorted(_ documents: [EntryId]) async throws -> [EntryId] {
         try await core.ask("sorted", ["documents": json(documents)])
     }
     /// Of all documents that the view has from there.
@@ -88,28 +88,28 @@ public final class ViewNavigator: Sendable {
 
     // MARK: Open categories
 
-    public func expand(_ entries: ViewRow.Entry...) async throws { try await mark("expand", entries, true) }
-    public func collapse(_ entries: ViewRow.Entry...) async throws { try await mark("expand", entries, false) }
+    public func expand(_ entries: EntryId...) async throws { try await mark("expand", entries, true) }
+    public func collapse(_ entries: EntryId...) async throws { try await mark("expand", entries, false) }
     public func expandAll() async throws { try await core.tell("expandAll", ["on": true]) }
     public func collapseAll() async throws { try await core.tell("expandAll", ["on": false]) }
     /// So many levels are open, whatever else is closed. 0 is none.
-    public func expand(levels: Int) async throws { try await core.tell("expandToLevel", ["level": .number(Double(max(0, levels)))]) }
+    public func expandLevels(_ levels: Int) async throws { try await core.tell("expandToLevel", ["level": .number(Double(max(0, levels)))]) }
     public func expansion() async throws -> RowMarks { try await core.ask("expansion") }
     public func setExpansion(_ marks: RowMarks) async throws { try await core.tell("setExpansion", ["marks": json(marks)]) }
 
     // MARK: Selected rows
 
     /// `withCategories` also selects those the documents are in.
-    public func select(_ entries: ViewRow.Entry..., withCategories: Bool = false) async throws {
+    public func select(_ entries: EntryId..., withCategories: Bool = false) async throws {
         try await core.tell("select", ["entries": json(entries), "on": true, "withCategories": .bool(withCategories)])
     }
-    public func deselect(_ entries: ViewRow.Entry...) async throws { try await mark("select", entries, false) }
+    public func deselect(_ entries: EntryId...) async throws { try await mark("select", entries, false) }
     public func selectAll() async throws { try await core.tell("selectAll", ["on": true]) }
     public func deselectAll() async throws { try await core.tell("selectAll", ["on": false]) }
     public func selection() async throws -> RowMarks { try await core.ask("selection") }
     public func setSelection(_ marks: RowMarks) async throws { try await core.tell("setSelection", ["marks": json(marks)]) }
 
-    private func mark(_ op: String, _ entries: [ViewRow.Entry], _ on: Bool) async throws {
+    private func mark(_ op: String, _ entries: [EntryId], _ on: Bool) async throws {
         try await core.tell(op, ["entries": json(entries), "on": .bool(on)])
     }
     private func children(_ row: ViewRow?, _ categories: Bool, _ keys: ViewKeys) async throws -> [ViewRow] {
@@ -129,9 +129,9 @@ public final class ViewNavigator: Sendable {
 /// What is open or selected: all rows, or none, but for these exceptions.
 public struct RowMarks: Codable, Equatable, Sendable {
     public var all: Bool
-    public var others: Set<ViewRow.Entry>
-    public init(all: Bool = false, others: Set<ViewRow.Entry> = []) { (self.all, self.others) = (all, others) }
-    public func has(_ entry: ViewRow.Entry) -> Bool { all != others.contains(entry) }
+    public var others: Set<EntryId>
+    public init(all: Bool = false, others: Set<EntryId> = []) { (self.all, self.others) = (all, others) }
+    public func has(_ entry: EntryId) -> Bool { all != others.contains(entry) }
 }
 
 /// The documents of several categories of a view as one sorted list. A document that is in more than one comes once.
@@ -147,10 +147,10 @@ public final class MergedList: Sendable {
     public func next() async throws -> ViewRow? { try await core.row("next") }
     public func previous() async throws -> ViewRow? { try await core.row("prev") }
     /// To a place of the view, if it is in one of the categories.
-    public func go(to place: String) async throws -> ViewRow? { try await core.row("goTo", ["place": .string(place)]) }
+    public func goTo(_ place: String) async throws -> ViewRow? { try await core.row("goTo", ["place": .string(place)]) }
     /// To the `cursor` of a row, or the next one if that is gone.
-    public func go(toCursor cursor: String) async throws -> ViewRow? { try await core.row("goToCursor", ["cursor": .string(cursor)]) }
-    public func row(at place: String) async throws -> ViewRow? { try await core.row("at", ["place": .string(place)]) }
+    public func goToCursor(_ cursor: String) async throws -> ViewRow? { try await core.row("goToCursor", ["cursor": .string(cursor)]) }
+    public func rowAt(_ place: String) async throws -> ViewRow? { try await core.row("at", ["place": .string(place)]) }
     /// A page, wherever the list is. `after` is `next` of the one before.
     public func page(after: String? = nil, count: Int = 50, backwards: Bool = false) async throws -> ViewRows {
         try await core.ask("page", ["after": after.map(JSON.string) ?? .null, "count": .number(Double(max(0, count))), "backwards": .bool(backwards)])
@@ -184,8 +184,8 @@ private final class Ahead: @unchecked Sendable {
     var hasBegun = false
     var isOver = false
 }
-private func json(_ value: ViewRow.Entry) -> JSON { ["origin": .string(value.origin), "id": .string(value.id)] }
-private func json(_ values: [ViewRow.Entry]) -> JSON { .array(values.map(json)) }
+private func json(_ value: EntryId) -> JSON { ["origin": .string(value.origin), "id": .string(value.id)] }
+private func json(_ values: [EntryId]) -> JSON { .array(values.map(json)) }
 private func json(_ marks: RowMarks) -> JSON { ["all": .bool(marks.all), "others": json(Array(marks.others))] }
 private struct Difference: Decodable, Sendable { let added: Int; let removed: Int }
 

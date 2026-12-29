@@ -19,17 +19,17 @@ public struct Conflict: Decodable, Sendable {
 /// A file whose words only the app can read; see `Database.readFiles`.
 public struct UnreadFile: Decodable, Sendable, Identifiable {
     public let docId: String
-    public let attachmentId: String
+    public let id: String
     public let fileName: String
     public let mimeType: String
     public let size: Int64
-    public var id: String { attachmentId }
+    enum CodingKeys: String, CodingKey { case docId, id = "attachmentId", fileName, mimeType, size }
 }
 struct DocumentRequest: Encodable {
     let `do`: String
     var id: String?, fields: JSON?, readers: [String]?
     var to: String?, tenant: String?, sameId: Bool?, history: Bool?
-    var after: String?, limit: Int?, file: String?, text: String?
+    var after: String?, limit: Int?, file: String?, text: String?, key: String?
 }
 
 extension Database {
@@ -50,6 +50,11 @@ extension Database {
     public func create(_ fields: JSON, readers: [String]) async throws -> String {
         try await ask(DocumentRequest(do: "create", fields: fields, readers: readers))
     }
+    /// A document that only those can read who have this key, see `Tenant.keys`. Returns its id.
+    @discardableResult
+    public func create(_ fields: some Encodable & Sendable, key: String) async throws -> String { try await create(read(write(fields)) as JSON, key: key) }
+    @discardableResult
+    public func create(_ fields: JSON, key: String) async throws -> String { try await ask(DocumentRequest(do: "create", fields: fields, key: key)) }
     /// Nil if everybody can read it who can read the database.
     public func readers(of id: String) async throws -> [Reader]? { try await ask(DocumentRequest(do: "readers", id: id)) }
     /// They can read all of it from now on, with its history and files. Only for documents that have readers.

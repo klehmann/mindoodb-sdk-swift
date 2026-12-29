@@ -127,7 +127,9 @@ public struct Tenant: @unchecked Sendable {
     public var id: String { core.tenantId() }
     /// What people call the tenant. Only members can read it.
     public func label() async throws -> String { try await inBackground { try core.label() } }
-    public subscript(database: String) -> Database { Database(core: core, name: database) }
+    public func database(_ name: String) -> Database { Database(core: core, name: name) }
+    /// `team["notes"]` is short for `team.database("notes")`.
+    public subscript(name: String) -> Database { database(name) }
     /// When the app goes to the background: the next start is quicker.
     public func pause() async throws { try await inBackground { try core.pause() } }
 
@@ -146,10 +148,16 @@ public struct Tenant: @unchecked Sendable {
     public func publish(to url: URL, user: String? = nil, password: String? = nil) async throws {
         try await inBackground { try core.publish(url: url.absoluteString, user: user, password: password) }
     }
-    /// With the server, or with a device: the databases that are here, and these. `progress` is told after each batch
-    /// how far it is. Cancelling the task ends it soon; the next one goes on from there.
+    /// With the server: the databases that are here, and these. `progress` is told after each batch how far it is.
+    /// Cancelling the task ends it soon; the next one goes on from there.
     @discardableResult
-    public func sync(with device: Device? = nil, _ databases: String..., progress: (@MainActor @Sendable (SyncProgress) -> Void)? = nil) async throws -> SyncResult {
+    public func sync(_ databases: String..., progress: (@MainActor @Sendable (SyncProgress) -> Void)? = nil) async throws -> SyncResult {
+        try await run(nil, databases, progress)
+    }
+    public func sync(_ databases: [String], progress: (@MainActor @Sendable (SyncProgress) -> Void)? = nil) async throws -> SyncResult {
+        try await run(nil, databases, progress)
+    }
+    private func run(_ device: Device?, _ databases: [String], _ progress: (@MainActor @Sendable (SyncProgress) -> Void)?) async throws -> SyncResult {
         let result = try await withTaskCancellationHandler {
             try Task.checkCancellation()
             return try await inBackground { try core.sync(device: device?.id, dbs: databases, listener: progress.map(Progress.init)) }
@@ -173,6 +181,11 @@ public struct Tenant: @unchecked Sendable {
     public var isDirect: Bool { core.isDirect() }
     /// The others that can be reached, as far as this device knows by its last sync.
     public func devices() async throws -> [Device] { try await inBackground { try core.devices() } }
+    /// As `sync`, with one of these devices.
+    @discardableResult
+    public func syncWith(_ device: Device, _ databases: String..., progress: (@MainActor @Sendable (SyncProgress) -> Void)? = nil) async throws -> SyncResult {
+        try await run(device, databases, progress)
+    }
 
     // MARK: People and devices
 
@@ -181,10 +194,10 @@ public struct Tenant: @unchecked Sendable {
     public func invite(label: String? = nil, days: Int = 7, person: String? = nil) async throws -> String {
         try await inBackground { try core.invite(label: label, days: UInt32(clamping: days), person: person) }
     }
-    /// What `requestToJoin` returned on another device. Compare the `code`, then decide.
+    /// What `requestToJoin` returned on another device. Compare the `code`, then `decideRequest`.
     public func readRequest(_ text: String) async throws -> JoinRequest { try await inBackground { try core.readRequest(text: text) } }
     public func joinRequests() async throws -> [JoinRequest] { try await inBackground { try core.joinRequests() } }
-    public func decide(_ request: JoinRequest, accept: Bool) async throws {
+    public func decideRequest(_ request: JoinRequest, accept: Bool) async throws {
         try await inBackground { try core.decideJoinRequest(id: request.id, accept: accept) }
     }
     /// The databases of the tenant that this device has something of, each with how many changes are not on the server yet.
@@ -212,17 +225,23 @@ public struct Tenant: @unchecked Sendable {
     public func ownDevices() async throws -> [OwnDevice] { try await inBackground { try core.ownDevices() } }
     /// From the next `sync` on it gets nothing any more. If it was stolen, an administrator has to remove it: it can
     /// add devices itself.
-    public func remove(_ device: OwnDevice) async throws { try await inBackground { try core.removeOwnDevice(id: device.id) } }
+    public func removeOwnDevice(_ device: OwnDevice) async throws { try await inBackground { try core.removeOwnDevice(id: device.id) } }
     /// Whether this device has the keys of its person. If an administrator let it in, another one has to approve it.
     public func isApproved() async throws -> Bool { try await inBackground { try core.isApproved() } }
     /// Members, groups and rights.
     public var administration: Administration { Administration(core: core) }
     public var adminKey: AdminKey { AdminKey(core: core) }
     public var recovery: Recovery { Recovery(core: core) }
+    /// Keys for some people of the tenant.
+    public var keys: Keys { Keys(core: core) }
+    /// Links for people who are not in the tenant.
+    public var guests: Guests { Guests(core: core) }
+    /// Apps, databases and services that administrators set up for others.
+    public var provisioning: Provisioning { Provisioning(core: core) }
     /// For comparing before another device approves this one.
     public var deviceCode: String { core.deviceCode() }
     public func waitingDevices() async throws -> [OwnDevice] { try await inBackground { try core.waitingDevices() } }
-    public func decide(_ device: OwnDevice, approve: Bool) async throws {
+    public func decideDevice(_ device: OwnDevice, approve: Bool) async throws {
         try await inBackground { try core.decideDevice(id: device.id, approve: approve) }
     }
 }

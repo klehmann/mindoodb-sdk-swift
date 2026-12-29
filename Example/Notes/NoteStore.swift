@@ -106,7 +106,7 @@ final class NoteStore {
     }
     func decide(_ device: OwnDevice, approve: Bool) {
         with { [self] in
-            try await $0.decide(device, approve: approve)
+            try await $0.decideDevice(device, approve: approve)
             checkDevices()
         }
     }
@@ -133,7 +133,7 @@ final class NoteStore {
         status = "Not synced"
         for device in (try? await tenant.devices()) ?? [] where device.isNearby {
             do {
-                try await tenant.sync(with: device, "notes")
+                try await tenant.syncWith(device, "notes")
                 status = "Synced with \(device.label)"
             } catch { print(error) }
         }

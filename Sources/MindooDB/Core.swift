@@ -377,7 +377,7 @@ private func uniffiCheckCallStatus<E: Swift.Error>(
             // with the message.  But if that code panics, then it just sends back
             // an empty buffer.
             if callStatus.errorBuf.len > 0 {
-                throw UniffiInternalError.rustPanic(try FfiConverterString.lift(callStatus.errorBuf))
+                throw UniffiInternalError.rustPanic(panicWithPlace(message: try FfiConverterString.lift(callStatus.errorBuf)))
             } else {
                 callStatus.errorBuf.deallocate()
                 throw UniffiInternalError.rustPanic("Rust panic")
@@ -4062,6 +4062,17 @@ public func enter(dir: String, password: String, server: String?)throws  -> Mind
 })
 }
 /**
+ * What guests do with a link, see `App::guest`.
+ */
+public func guest(request: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_func_guest(
+        FfiConverterString.lower(request),uniffiCallStatus
+    )
+})
+}
+/**
  * Whether there is a tenant in this directory.
  */
 public func hasTenant(dir: String) -> Bool  {
@@ -4069,6 +4080,17 @@ public func hasTenant(dir: String) -> Bool  {
         uniffiCallStatus in
     uniffi_mindoodb_ffi_fn_func_has_tenant(
         FfiConverterString.lower(dir),uniffiCallStatus
+    )
+})
+}
+/**
+ * For the generated interfaces, which `sdks/panics.py` lets ask for it: the message of a panic with its place in the source.
+ */
+public func panicWithPlace(message: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_func_panic_with_place(
+        FfiConverterString.lower(message),uniffiCallStatus
     )
 })
 }
@@ -4170,7 +4192,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_func_enter() != 24569) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_func_guest() != 36161) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_func_has_tenant() != 44481) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_func_panic_with_place() != 55983) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_func_recover() != 17865) {
