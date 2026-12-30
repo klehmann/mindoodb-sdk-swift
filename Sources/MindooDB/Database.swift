@@ -61,7 +61,10 @@ public struct Change: Decodable, Sendable, Identifiable {
     /// Empty if the device is not known here.
     public let by: String
     public let deleted: Bool
+    /// Who wrote it for them, see `Database.asAgent`.
+    public let agent: Agent?
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    enum CodingKeys: String, CodingKey { case id, kind, at, by, deleted, agent = "attribution" }
 }
 public struct History: Decodable, Sendable {
     public let changes: [Change]

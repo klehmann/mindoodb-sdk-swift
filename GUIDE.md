@@ -58,7 +58,8 @@ Shopping(list: team["shopping"])
 
 The *label* is what people read; only members can. The *id* of the tenant, `team.id`, is made by the SDK and is unique, so two teams may
 have the same label. The *name* is the person with their organization, short as here or as `cn=Anna Smith/o=Acme`. It cannot be left out,
-because rules can apply to a whole organization, `*/o=Acme`. An app for families can put its own word there.
+because rules can apply to a whole organization, `*/o=Acme`. An app for families can put its own word there. You can pass both forms, and get
+the long one back.
 
 > **Which password?** Make a random one at the first start and keep it in the keychain or keystore. Nobody has to type it. The example
 > app does it this way. [What the password does](#the-password), and how to change it, is at the end.
@@ -97,12 +98,17 @@ for request in try await team.joinRequests() {
 }
 ```
 
-**4. Ben gets in.** `enter` returns nothing until Anna has decided, so ask again every 15 seconds while he waits, and when he opens the app. A server answers only a few times in a minute, and devices behind one address on the internet share that. `Tenant.secondsToWait` says how long it wants to be left alone, if it does: until then `enter` returns nothing even if Ben is in.
-More often is of no use: servers answer an address only five times in a minute.
+**4. Ben gets in.** `enter` returns nothing until Anna has let him in, so ask again every 15 seconds while he waits, and when he opens the
+app. More often is of no use: a server answers an address only a few times in a minute, and devices behind one address on the internet share
+that. `Tenant.secondsToWait` says how long it wants to be left alone, if it does: until then `enter` returns nothing even if Ben is in.
 
 ```swift
 if let team = try await Tenant.enter(at: directory, password: password) { try await team.sync("shopping") }
 ```
+
+While he waits, `Tenant.exists` is false and `Tenant.waitingCode` returns his code, also after the app was closed. So look at both when the
+app starts, before it offers to found a tenant or to join one. If Anna says no, Ben's app does not learn of it: `enter` goes on returning
+nothing. Tell him to ask her, and let him ask to join again.
 
 ### Another device of your own
 
@@ -130,8 +136,11 @@ let tablet = try await Tenant.enter(at: directory, password: password, server: "
 ```
 
 The tablet can add the next device in turn. `ownDevices` lists those that were added like this, and one can be removed: from the next sync
-on it gets nothing any more, and what it has it keeps. If it was stolen, the administrator has to remove it, because it can add devices
-itself, and can have the tenant deleted from it.
+on it gets nothing any more, and what it has it keeps. **If it was stolen, the administrator has to remove it**, because it can add devices
+itself, and can have the tenant deleted from it. Then have the person look at the devices that are left: a thief may have added some, which
+stay until they are removed as well. For an administrator it says at each one in `administration.members` who added it.
+The [contacts and the sheet for recovery](#when-all-devices-are-lost) are in the list too, as "Rescue device" and "Paper rescue device": if one
+of these is removed, that way back is gone.
 
 ```swift
 for device in try await phone.ownDevices() where device.label == "Anna's iPad" { try await phone.removeOwnDevice(device) }
@@ -149,8 +158,10 @@ program can let somebody in without this right. Then `canAddDevices` is false, a
 
 Whoever founds the tenant has the administrator's key, and only on that device. If it is lost, nobody can let people in any more, and if it
 is stolen, the thief is administrator. With a second device you can do better: `share` splits the key, so that each device has a part and
-**any two of them open it together**. It also returns a sheet to print, which stands in for the second device. Call it once, after the
-second device was added:
+**any two of them open it together**. It also returns a sheet to print, which stands in for the second device.
+
+**This never happens by itself.** Your app has to call `share`, and the best moment is right after the founder's second device was added.
+With only one device it fails: add one first.
 
 ```swift
 let sheet = try await phone.adminKey.share()
@@ -177,8 +188,24 @@ if try await tablet.adminKey.state().access == .open { try await tablet.administ
 ```
 
 - **Without the other device**, `adminKey.open` takes the code of the sheet. Alone it opens nothing: it needs a device of the person.
-- **A device that is added while the key is open** gets a part too. Otherwise open the key and call `share` again, with a new sheet.
-- **After a device was lost**, open the key, remove the device, and call `share` again. All earlier parts and sheets are worthless then.
+- **A device that is added while the key is open** gets a part too. One that is added while it is locked gets none: open the key and call
+  `share` again, with a new sheet. `adminKey.state` lists the `devices` with a part, so your app can remind the person.
+- **Keep the sheet away from the devices**, not in the same bag. Whoever has one of the devices with its password, and the sheet, is
+  administrator.
+- **An administrator needs two sheets.** This one opens the administrator's key, but it does not bring back the data. The one of
+  `recovery.createSheet` brings back the data, but not the administrator's key. After all devices were lost, the person first enters a new
+  device with the recovery sheet, and then opens the administrator's key there with the other one.
+
+**After a device was lost**, the person does this on one that is left. Let your app lead through it:
+
+1. Open the administrator's key, with another device or the sheet.
+2. Look at the person's own `devices` in `administration.members`. `addedBy` names the device that added one. Remove the lost device with
+   `administration.removeMember` and its `device`, and so every device that the person does not know: a thief may have added some.
+3. Call `share` again, and print the new sheet. If a device that was removed had added some of those that are left, `share` fails and wants
+   to be told: pass the `devices` that shall have a part. That can also concern a device that came back by a recovery.
+4. Destroy the earlier sheet, and print a new one with `recovery.createSheet` as well. The earlier recovery sheet is worthless from then on.
+
+It is still the same key: somebody who has the lost device, its password and an earlier sheet of `share`, or two lost devices, can open it.
 - `isAdmin` stays true while the key is locked.
 
 ### When all devices are lost
@@ -206,13 +233,14 @@ let back = try await Tenant.recover(at: directory, password: password, device: "
 ```
 
 She has all her data again, and what the two gave her is worthless from then on. If `recover` returns nothing, the server wants to be left
-alone for a moment: go on with `Tenant.enter`.
+alone for a moment: call it again with the same values, a minute later.
 
-**A sheet of paper** with a password that only the person knows. `recovery.createSheet(password)` returns the text to print, and
+**A sheet of paper** with a password that only the person knows. `recovery.createSheet` takes the password and returns the text to print, and
 `Tenant.recover` takes it as the only `help`. It works more than once, and a new sheet makes the earlier one worthless.
 
 `recovery.protection()` says what a person has of all this, which is a good reason to remind them: `isProtected` is false as long as losing
-this device would lose everything. The administrator's key is not part of it. That is what the sheet of `adminKey.share` is for.
+this device would lose everything. **An administrator needs a second sheet**: the administrator's key is not part of this one. That is what
+`adminKey.share` is for.
 
 ### Without a link, or with the administrator's help
 
@@ -356,6 +384,12 @@ for try await _ in team.serverChanges { try await team.sync() }
 To stop it, cancel the task.
 If the connection breaks or the app is closed, nothing is lost: the next sync goes on from there.
 
+- **There is no sync in the background.** Changes stay on the device until you call `sync`.
+- **Name a database on a new device.** `sync` without names takes the databases that this device has already.
+- **Before `publish` there is no server:** `server` returns nothing, `sync` fails, and listening to the server ends with an error. So begin to
+  listen when the tenant is on a server. `publish` also sends the documents that are there already.
+- **`refused`** in the result says how many changes the server did not take, because the person may not make them.
+
 ### Without a server, from device to device
 
 Devices of a tenant can also sync with each other: in the same Wi-Fi without any internet, and over the internet by a direct
@@ -396,7 +430,8 @@ And in the sections below: [find words](#words), [find what means the same](#nea
 ### Write, read, change, delete
 
 A database is there as soon as something is written to it. `update` sets the fields it names and leaves the others alone. Something inside
-of an object, a list or a text is better changed with [`edit`](#values-that-merge).
+of an object, a list or a text is better changed with [`edit`](#values-that-merge). `document` returns the fields themselves, while the rows
+of a query have an `id` and the `fields`.
 
 ```swift
 let notes = team["notes"]
@@ -427,6 +462,19 @@ try await db.enableQueries(in: ["address.city"], indexes: [["state", "date"]])
 ```
 
 Whatever else [the queries of MindooDB](https://github.com/klehmann/MindooDB/blob/main/docs/adhoc-queries.md) can do, `query` takes as JSON.
+
+#### Several kinds in one database
+
+Many apps keep all kinds of documents in one database and have a field that says which kind it is. If the id says it as well, a query for
+one kind does not look at the others at all:
+
+```swift
+let id = try await db.create(["name": "Ada"], idPrefix: "person")       // person_01J…
+let people = try await db.query(where: .field("country") == "DE", idPrefix: "person")
+```
+
+It has small letters and digits, a letter first, and at most ten of them. A document keeps its id, so this is a decision for when it is
+created.
 
 ### Count and add up
 
@@ -802,8 +850,7 @@ while true {
 }
 ```
 
-A place is only good for the database on this device. And there is a call that tells when it is
-time to look again: `changes`, in TypeScript `onChange`.
+A place is only good for the database on this device. `changes` tells when it is time to look again.
 
 ### Drafts
 
@@ -910,6 +957,79 @@ for conflict in try await db.conflicts(in: id) { print(conflict.field, conflict.
 ```
 
 Setting the field again decides, and the conflict is gone.
+
+### What agents did
+
+A program that acts for somebody, such as an assistant with a language model, signs with the key of that person's device. `asAgent` is the
+same database for it: everything written there says that an agent did it, also in a draft, and all members can see that.
+
+```swift
+let agent = Agent(via: "mcp", tool: "close_deal", model: "large-1", runId: run)    // run: the same for one request
+try await team["deals"].asAgent(agent).update(id, ["state": "won"])
+
+for change in try await team["deals"].history(of: id).changes {
+    print(change.date, change.by, change.agent.map { "with \($0.model ?? $0.via)" } ?? "")
+}
+```
+
+These are short labels, never what somebody asked or what was written. They are what your program says about itself: the signature proves the
+device, not the agent. `confirmed` says that the person agreed to this step before.
+
+With a [history of fields](#what-fields-had-and-for-how-long), `agentRuns` lists what agents did in the whole database, one entry for each
+request, with the documents and fields it changed:
+
+```swift
+let page = try await team["deals"].agentRuns(from: Date.now.addingTimeInterval(-7 * 86_400))
+for run in page.runs { print(run.from, run.by, run.model ?? run.via, run.docs.map(\.docId)) }     // the last one first
+```
+
+### What fields had, and for how long
+
+How long was a request open? Who set the price, and what was it in March? For such questions a database has a history index. It is set up
+once, for all devices, and also knows what was written before:
+
+```swift
+try await team["deals"].setHistorySetup(HistorySetup(fields: ["state", "amount"]))
+```
+
+`queryHistory` has the values, each with when it came and went and who set it. A time says which ones: all, those of a moment, or those of
+a span.
+
+```swift
+let deals = team["deals"]
+let march = Date.now.addingTimeInterval(-90 * 86_400)
+let then = try await deals.queryHistory(.asOf(march), fields: ["state"], where: .field("amount") > 1000)
+for row in then.rows { print(row.docId, row.value, row.validFrom, row.by) }
+
+let times = try await deals.durations(of: "state", from: march, to: .now)          // totalMs, avgMs, medianMs … for each state
+let ways = try await deals.transitions(of: "state", from: march, to: .now)         // from "open" to "won": 12
+let weeks = try await deals.trend(.week, from: march, to: .now, groupBy: "state", totals: ["sum": ["op": "sum", "field": "amount"]])
+let people = try await deals.changeStats(by: .author, from: march, to: .now)       // who changed how much
+```
+
+Filters know only the fields of the setup, and count for the document at that time. The first question reads the whole database once, later
+ones only what is new. Times are those of the devices; with `confirmed` in the setup they are those of the server, and what it has not received
+yet is missing. Each answer has a `coverage`: `partial` says that there is something the index does not know, such as a time before it
+begins.
+
+### Every signed change, for a log
+
+`scanEntries` gives what was written in the order it came to this device, without contents: who signed it, when, and when a server received
+it. It is for a program that keeps a log or checks what happens. Keep `next`, and go on there the next time:
+
+```swift
+var place = UserDefaults.standard.string(forKey: "log")
+while true {
+    let page = try await db.scanEntries(since: place)
+    for entry in page.entries { print(entry.date, entry.kind, entry.docId, entry.by, entry.receivedAt as Any) }
+    place = page.next
+    UserDefaults.standard.set(place, forKey: "log")
+    if !page.more { break }
+}
+```
+
+An entry without the time of a server comes again when it has one. To pass on the documents themselves, take
+[what changed](#what-changed-since).
 
 ## Values that merge
 

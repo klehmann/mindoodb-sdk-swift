@@ -30,13 +30,27 @@ struct DocumentRequest: Encodable {
     var id: String?, fields: JSON?, readers: [String]?
     var to: String?, tenant: String?, sameId: Bool?, history: Bool?
     var after: String?, limit: Int?, file: String?, text: String?, key: String?
+    var idPrefix: String?, setup: HistorySetup?, query: JSON?, since: String?
 }
 
 extension Database {
-    private func ask<T: Decodable>(_ request: DocumentRequest) async throws -> T {
+    func ask<T: Decodable>(_ request: DocumentRequest) async throws -> T {
         try await inBackground { try read(core.documents(db: name, request: write(request))) }
     }
-    private func order(_ request: DocumentRequest) async throws { let _: JSON = try await ask(request) }
+    func order(_ request: DocumentRequest) async throws { let _: JSON = try await ask(request) }
+
+    // MARK: Creating them
+
+    /// A document whose id starts with `idPrefix` and `_`: small letters and digits, a letter first, at most ten. For
+    /// databases with several kinds of documents, see `idPrefix` of `query`. With `readers` or a `key` as below.
+    @discardableResult
+    public func create(_ fields: some Encodable & Sendable, idPrefix: String, readers: [String]? = nil, key: String? = nil) async throws -> String {
+        try await create(read(write(fields)) as JSON, idPrefix: idPrefix, readers: readers, key: key)
+    }
+    @discardableResult
+    public func create(_ fields: JSON, idPrefix: String, readers: [String]? = nil, key: String? = nil) async throws -> String {
+        try await ask(DocumentRequest(do: "create", fields: fields, readers: readers, key: key, idPrefix: idPrefix))
+    }
 
     // MARK: Who may read
 

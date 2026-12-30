@@ -322,6 +322,67 @@ private let invitation = ProcessInfo.processInfo.environment["MINDOODB_LINK"]
     await #expect(throws: MindooError.self) { try await new.query() }
 }
 
+@Test func agentsAndHistory() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let team = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")
+    let deals = team["deals"]
+    #expect(try await deals.historySetup() == nil)
+    await #expect(throws: MindooError.self) { try await deals.agentRuns() }
+    let setup = HistorySetup(fields: ["state", "amount"], coalesceAgentRuns: true, retentionDays: 30)
+    try await deals.setHistorySetup(setup)
+    #expect(try await deals.historySetup() == setup)
+
+    let start = Date()
+    let id = try await deals.create(["state": .atomic("open"), "amount": 5] as JSON, idPrefix: "deal")
+    try await deals.create(["state": .atomic("open")] as JSON)
+    #expect(id.hasPrefix("deal_"))
+    await #expect(throws: MindooError.self) { try await deals.create([:] as JSON, idPrefix: "Deal!") }
+    #expect(try await deals.query(idPrefix: "deal").map(\.id) == [id])
+    try await Task.sleep(for: .milliseconds(5))
+    let agent = Agent(via: "mcp", tool: "deals/close", model: "large", runId: "r1")
+    let draft = try await team.createDraft()
+    try await draft["deals"].asAgent(agent).edit(id) { $0.set("state", .atomic("won")) }
+    #expect(try await draft.commit())
+    try await Task.sleep(for: .milliseconds(5))
+    let confirmed = Agent(via: "mcp", confirmed: true)
+    try await deals.asAgent(confirmed).update(id, ["amount": 7])
+    await #expect(throws: MindooError.self) { try await deals.asAgent(Agent(via: "")).create([:] as JSON) }
+    #expect(try await deals.history(of: id).changes.map(\.agent) == [nil, agent, confirmed])
+
+    let end = Date(timeIntervalSinceNow: 0.002)
+    let found = try await deals.queryHistory(of: id, fields: ["state"])
+    #expect(found.total == 2 && found.coverage == .partial && found.rows.map(\.value) == ["open", "won"])
+    let won = try #require(found.rows.last)
+    #expect(found.rows[0].validTo == won.validFrom && won.validTo == nil && won.agent == agent && won.by == "cn=anna/o=team")
+    #expect(try await deals.queryHistory(.asOf(won.validFrom), of: id, fields: ["state"]).rows.map(\.value) == ["open"])
+    #expect(try await deals.queryHistory(byAgent: true, newestFirst: true).rows.map(\.value) == [7, "won"])
+
+    let last = try await deals.agentRuns(limit: 1)
+    #expect(last.runs.count == 1 && last.runs[0].confirmed && last.runs[0].runId == nil)
+    let before = try await deals.agentRuns(from: start, after: last.next)
+    #expect(before.runs.map(\.runId) == ["r1"] && before.next == nil && before.runs[0].docs[0].docId == id)
+
+    let values = try await deals.durations(of: "state", from: start, to: end, idPrefix: "deal").values
+    #expect(Set(values.map(\.value)) == ["open", "won"] && values.allSatisfy { $0.count == 1 && $0.docs == 1 && $0.totalMs > 0 })
+    let ways = try await deals.transitions(of: "state", from: start, to: end).transitions
+    #expect(ways.contains { $0.from == "open" && $0.to == "won" && ($0.avgAfterMs ?? 0) > 0 })
+    let trend = try await deals.trend(.day, from: start, to: end, where: .field("state") == "won", groupBy: "state",
+                                      totals: ["sum": ["op": "sum", "field": "amount"]])
+    let point = try #require(trend.points.last)
+    #expect(point.key == "won" && point.count == 1 && point.totals["sum"] == 7)
+    let stats = try await deals.changeStats(by: .agent, from: start, to: end, idPrefix: "deal")
+    #expect(stats.stats[0].key == "agent" && stats.stats[0].changes == 2 && stats.coverage == .full)
+
+    let first = try await deals.scanEntries(limit: 1)
+    #expect(first.more && first.entries[0].by == "cn=anna/o=team" && first.entries[0].receivedAt == nil)
+    let rest = try await deals.scanEntries(since: first.next)
+    #expect(!rest.more && (first.entries + rest.entries).filter { $0.docId == id }.count == 3)
+    #expect(try await deals.scanEntries(since: rest.next).entries.isEmpty)
+    try await deals.setHistorySetup(nil)
+    #expect(try await deals.historySetup() == nil)
+}
+
 @Test func moreWithDocuments() async throws {
     let dir = directory()
     defer { try? FileManager.default.removeItem(at: dir) }
@@ -500,7 +561,11 @@ private let serverForAll = ProcessInfo.processInfo.environment["MINDOODB_SERVER_
 
     // The administrator's key in parts.
     #expect(try await anna.adminKey.state().access == .whole)
-    let sheet = try await anna.adminKey.share()
+    let own = try await anna.administration.members().first { $0.isMe }!.devices
+    let phone = own.first { $0.isThis }!
+    #expect(own.filter { !$0.isThis }.map(\.addedBy) == [phone.id] && phone.addedBy == nil)
+    await #expect(throws: (any Error).self) { try await anna.adminKey.share(devices: []) }
+    let sheet = try await anna.adminKey.share(devices: own)
     #expect(sheet.devices.count == 2 && sheet.devices.contains("Tablet"))
     try await anna.adminKey.lock()
     #expect(try await anna.adminKey.state().access == .locked && anna.isAdmin)

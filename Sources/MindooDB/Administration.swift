@@ -18,6 +18,8 @@ public struct MemberDevice: Decodable, Sendable, Identifiable {
     /// It shall delete the tenant when it connects next.
     public let shallWipe: Bool
     public let isThis: Bool
+    /// The `id` of the device that added it. Nil if an administrator let it in.
+    public let addedBy: String?
 }
 public struct MemberGroup: Decodable, Sendable, Identifiable {
     public let name: String
@@ -83,6 +85,7 @@ struct ManageRequest: Encodable {
     var database: String?, access: Access?, rule: AccessRule?
     var operation: AccessOperation?, id: String?, fields: JSON?
     var reason: String?, code: String?, allow: Bool?, password: String?
+    var devices: [String]?
 }
 extension Mindoo {
     func manage<T: Decodable>(_ request: ManageRequest) async throws -> T {
