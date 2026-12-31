@@ -153,6 +153,6 @@ final class NoteStore {
     }
     private func report(_ error: Error) {
         if error is CancellationError { return }
-        if case MindooError.Failed(let reason) = error { problem = reason } else { problem = error.localizedDescription }
+        problem = error.localizedDescription
     }
 }

@@ -4,7 +4,7 @@ MindooDB is a database that people share: documents and files that are on the de
 through a server that cannot read them. This package has all of it for iOS and macOS, with its own small library inside. No other
 program has to run on the device, and no account with anybody is needed.
 
-> **Early version.** Version 0.0.8 is for trying it out. Names may still change.
+> **Early version.** Version 0.0.9 is for trying it out. Names may still change.
 
 MindooDB has the [Apache License 2.0](LICENSE): apps with it can be sold, and need not be open. `THIRD-PARTY.txt` has the licences of what is
 built in, such as SQLCipher. Apps have to show these to people, usually on a page "Licences".
@@ -13,11 +13,11 @@ built in, such as SQLCipher. Apps have to show these to people, usually on a pag
 
 iOS 17 or macOS 14, Xcode 16 or later.
 
-- **In Xcode:** File › Add Package Dependencies, `https://github.com/klehmann/mindoodb-sdk-swift`, exact version `0.0.8`.
+- **In Xcode:** File › Add Package Dependencies, `https://github.com/klehmann/mindoodb-sdk-swift`, exact version `0.0.9`.
 - **In a `Package.swift`:**
 
 ```swift
-.package(url: "https://github.com/klehmann/mindoodb-sdk-swift", exact: "0.0.8")     // and in the target: .product(name: "MindooDB", package: "mindoodb-sdk-swift")
+.package(url: "https://github.com/klehmann/mindoodb-sdk-swift", exact: "0.0.9")     // and in the target: .product(name: "MindooDB", package: "mindoodb-sdk-swift")
 ```
 
 ## First steps
@@ -48,7 +48,7 @@ devices of the same person. The password is in the keychain. Open the project an
 
 An error inside of the library names its place in the source and comes to the app as an error like any other. Something worse, such as too little memory, ends the
 app, and the report of iOS or macOS has only addresses of this library. The files that turn them into functions and lines are
-`mindoodb-swift-0.0.8-dSYMs.zip` at the [release](https://github.com/klehmann/mindoodb-sdk-swift/releases/tag/0.0.8): give them to Crashlytics, Sentry or whoever collects your
+`mindoodb-swift-0.0.9-dSYMs.zip` at the [release](https://github.com/klehmann/mindoodb-sdk-swift/releases/tag/0.0.9): give them to Crashlytics, Sentry or whoever collects your
 reports. For Xcode, put those of the platform into the folder `dSYMs` of the archive before you upload the app.
 
 ## Good to know

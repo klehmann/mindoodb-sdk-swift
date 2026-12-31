@@ -41,7 +41,7 @@ public final class ViewNavigator: Sendable {
     public func category(_ path: [JSON]) async throws -> ViewRow? { try await core.row("findCategory", ["path": .array(path)]) }
     /// What all rows together are: its `totals` and `descendants` are those of the view.
     public func root() async throws -> ViewRow {
-        guard let row = try await core.row("root") else { throw MindooError.Failed(reason: "the view has no root") }
+        guard let row = try await core.row("root") else { throw MindooError.own(.other, "the view has no root") }
         return row
     }
     /// What is directly below a category, or at the top, whether it is open or not. All at once: for very many use `read`.

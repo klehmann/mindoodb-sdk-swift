@@ -31,6 +31,7 @@ struct DocumentRequest: Encodable {
     var to: String?, tenant: String?, sameId: Bool?, history: Bool?
     var after: String?, limit: Int?, file: String?, text: String?, key: String?
     var idPrefix: String?, setup: HistorySetup?, query: JSON?, since: String?
+    var kind: String?, data: JSON?
 }
 
 extension Database {

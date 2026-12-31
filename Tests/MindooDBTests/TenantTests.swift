@@ -1,5 +1,5 @@
 import Foundation
-import MindooDB
+@testable import MindooDB
 import Testing
 
 private struct Person: Codable, Sendable, Equatable {
@@ -144,6 +144,24 @@ private func directory() -> URL {
     await #expect(throws: MindooError.self) { try await Tenant.open(at: dir, password: "wrong") }
     _ = try await Tenant.open(at: dir, password: "secret")
     await #expect(throws: MindooError.self) { try await Tenant.askToJoin(at: directory(), link: "nonsense", name: "x", password: "y", device: "z") }
+}
+
+@Test func kindsOfErrors() async throws {
+    let dir = directory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let team = try await Tenant.create(at: dir, label: "Our team", name: "anna/team", password: "secret")
+    func kind(_ work: () async throws -> Void) async -> ErrorKind? {
+        do { try await work(); return nil } catch { return ErrorKind(error) }
+    }
+    #expect(await kind { _ = try await Tenant.open(at: dir, password: "wrong") } == .wrongPassword)
+    #expect(await kind { try await team.sync() } == .noServer)
+    #expect(await kind { try await team.publish(to: URL(string: "http://127.0.0.1:9")!) } == .network)
+    #expect(await kind { _ = try await team["notes"].query(["filter": ["no": "expression"]]) } == .invalid)
+    #expect(await kind { throw CancellationError() } == .other)
+    #expect(await kind { throw UniffiInternalError.rustPanic("") } == .bug)
+    let e = MindooError.Failed(reason: "slow down", kindName: "rateLimited", wait: 1.5, attemptsLeft: nil, isLocked: false)
+    #expect(e.kind == .rateLimited && e.retryAfter == .milliseconds(1500) && e.localizedDescription == "slow down")
+    #expect(MindooError.Failed(reason: "", kindName: "later", wait: nil, attemptsLeft: nil, isLocked: false).kind == .other)
 }
 
 @Test func anotherPassword() async throws {
@@ -294,6 +312,12 @@ private let invitation = ProcessInfo.processInfo.environment["MINDOODB_LINK"]
     let films = team["films"]
     let alien = try await films.create(["title": "Alien", "year": 1979])
     let cats = try await films.create(["title": "Cats"])
+    let many = try await films.changeAll([(alien, ["set": ["seen": true]]), ("none", ["set": ["seen": true]]), (cats, ["set": ["seen": false]])])
+    #expect(many.changed == [alien, cats] && many.skipped == ["none"])
+    try await films.delete(cats)
+    let back = try await films.undeleteAll([alien, cats])
+    #expect(back.changed == [cats] && back.skipped == [alien])
+    #expect(try await films.query(sortBy: ["title"]).map { $0.fields["seen"]?.bool } == [true, false])
     let draft = try await team.createDraft(label: "Clean up")
     #expect(draft.label == "Clean up" && abs(draft.created.timeIntervalSinceNow) < 60)
     let new = draft["films"]
@@ -559,6 +583,27 @@ private let serverForAll = ProcessInfo.processInfo.environment["MINDOODB_SERVER_
     try await add(cleo, "D")
     for team in [cleo, ben, anna, tablet] { #expect(try await titles(team) == ["A", "B", "C", "D"]) }
 
+    // What nobody keeps. Whoever does not listen yet hears nothing, so it is said until somebody does.
+    let live = anna["notes"].live()
+    let saying = Task {
+        while !Task.isCancelled {
+            try await live.send("typing", ["room": "lobby"])
+            try await Task.sleep(for: .milliseconds(300))
+        }
+    }
+    var messages = ben["notes"].live().messages.makeAsyncIterator()
+    let typing = try #require(try await messages.next())
+    saying.cancel()
+    #expect(typing.from == "cn=Anna Smith/o=Acme" && typing.kind == "typing" && typing.data["room"] == "lobby")
+    #expect(abs(typing.date.timeIntervalSinceNow) < 60)
+    #expect(try typing.data(as: [String: String].self) == ["room": "lobby"])
+    _ = await saying.result
+    try await live.send("done")
+    var last = typing
+    while last.kind != "done" { last = try #require(try await messages.next()) }
+    #expect(last.data == .null)
+    await #expect(throws: (any Error).self) { try await live.send("") }
+
     // The administrator's key in parts.
     #expect(try await anna.adminKey.state().access == .whole)
     let own = try await anna.administration.members().first { $0.isMe }!.devices
@@ -578,6 +623,16 @@ private let serverForAll = ProcessInfo.processInfo.environment["MINDOODB_SERVER_
     try await tablet.sync()
     let open = try await tablet.adminKey.state()
     #expect(open.access == .open && open.openUntil! > Date() && open.devices == sheet.devices)
+    try await tablet.adminKey.lock()
+    #expect(try await tablet.adminKey.askAndWait("Nobody looks", timeout: .milliseconds(200)).access == .asked)
+    async let answer = tablet.adminKey.askAndWait("Once more")
+    while true {
+        try await anna.sync()
+        guard let request = try await anna.adminKey.requests().first(where: { $0.reason == "Once more" }) else { continue }
+        try await anna.adminKey.answer(request, allow: false)
+        break
+    }
+    #expect(try await answer.access == .refused)
     try await anna.adminKey.open(sheet.code)
     #expect(try await anna.adminKey.state().access == .open)
     // All devices are lost, and two people help.

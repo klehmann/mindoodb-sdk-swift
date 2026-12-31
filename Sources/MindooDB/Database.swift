@@ -44,6 +44,8 @@ public struct ChangedDocuments<Fields: Decodable>: Decodable {
 extension ChangedDocuments: Sendable where Fields: Sendable {}
 extension ChangedDocuments.Document: Sendable where Fields: Sendable {}
 
+/// What ``Database/changeAll(_:)`` did, by id. Skipped are those that are missing, deleted, or encrypted with a key that is not here.
+public struct BulkChange: Decodable, Sendable { public let changed, skipped: [String] }
 /// A file of a document.
 public struct Attachment: Decodable, Sendable, Identifiable {
     public let id: String
@@ -238,8 +240,21 @@ public struct Database: @unchecked Sendable {
     public func change(_ id: String, _ update: JSON) async throws {
         try await inBackground { try core.changeDoc(db: name, id: id, update: write(update)) }
     }
+    /// The same for many documents, by id, much faster than one by one. They are written in parts, in this order; of a
+    /// part where one fails nothing is written.
+    @discardableResult
+    public func changeAll(_ updates: [(id: String, update: JSON)]) async throws -> BulkChange {
+        let updates = JSON.array(updates.map { .object(["id": .string($0.id), "update": $0.update]) })
+        return try await inBackground { try read(core.changeDocs(db: name, updates: write(updates))) }
+    }
     public func delete(_ id: String) async throws { try await inBackground { try core.deleteDoc(db: name, id: id) } }
     public func undelete(_ id: String) async throws { try await inBackground { try core.undeleteDoc(db: name, id: id) } }
+    /// The same for many documents, written like in ``changeAll(_:)``. Skipped are also those that are not deleted.
+    @discardableResult
+    public func undeleteAll(_ ids: [String]) async throws -> BulkChange {
+        let ids = JSON.array(ids.map { .string($0) })
+        return try await inBackground { try read(core.undeleteDocs(db: name, ids: write(ids))) }
+    }
     /// Whether the person at this device may do it, without doing it: for a button that is missing otherwise. `.create`
     /// with the fields, others with the id of the document, `.change` also with the fields that change. Without them it is
     /// about any document, and rules with conditions are left out.

@@ -282,7 +282,7 @@ extension FfiConverterRustBuffer {
 }
 // An error type for FFI errors. These errors occur at the UniFFI level, not
 // the library level.
-fileprivate enum UniffiInternalError: LocalizedError {
+enum UniffiInternalError: LocalizedError {
     case bufferOverflow
     case incompleteData
     case unexpectedOptionalTag
@@ -1125,6 +1125,212 @@ public func FfiConverterTypeFileWriter_lift(_ handle: UInt64) throws -> FileWrit
 
 
 
+/**
+ * Is told what others send, on any thread: a JSON object with `from`, `kind`, `data` and `at`.
+ */
+public protocol LiveListener: AnyObject, Sendable {
+    
+    func heard(message: String) 
+    
+}
+/**
+ * Is told what others send, on any thread: a JSON object with `from`, `kind`, `data` and `at`.
+ */
+open class LiveListenerImpl: LiveListener, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_mindoodb_ffi_fn_clone_livelistener(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_mindoodb_ffi_fn_free_livelistener(handle, $0) }
+    }
+
+    
+
+    
+open func heard(message: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_livelistener_heard(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(message),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceLiveListener {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceLiveListener = UniffiVTableCallbackInterfaceLiveListener(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeLiveListener.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface LiveListener: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeLiveListener.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface LiveListener: handle missing in uniffiClone")
+            }
+        },
+        heard: { (
+            uniffiHandle: UInt64,
+            message: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            nonisolated(unsafe) let message = message
+
+            let makeCall: @Sendable () throws -> () = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeLiveListener.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.heard(
+                     message: try FfiConverterString.lift(message)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceLiveListener> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceLiveListener>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitLiveListener() {
+    uniffi_mindoodb_ffi_fn_init_callback_vtable_livelistener(UniffiCallbackInterfaceLiveListener.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeLiveListener: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<LiveListener>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = LiveListener
+
+    public static func lift(_ handle: UInt64) throws -> LiveListener {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return LiveListenerImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: LiveListener) -> UInt64 {
+         if let rustImpl = value as? LiveListenerImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> LiveListener {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: LiveListener, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeLiveListener_lift(_ handle: UInt64) throws -> LiveListener {
+    return try FfiConverterTypeLiveListener.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeLiveListener_lower(_ value: LiveListener) -> UInt64 {
+    return FfiConverterTypeLiveListener.lower(value)
+}
+
+
+
+
+
+
 public protocol MindooProtocol: AnyObject, Sendable {
     
     /**
@@ -1167,6 +1373,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
      * `applyDocumentUpdate` in TypeScript has it.
      */
     func changeDoc(db: String, id: String, update: String) throws 
+    
+    /**
+     * The same for many documents, with few writes: `[{ "id": .., "update": .. }]`. Returns `{ "changed": .., "skipped": .. }`.
+     */
+    func changeDocs(db: String, updates: String) throws  -> String
     
     /**
      * Of this device. The databases stay as they are.
@@ -1281,6 +1492,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func fileRange(db: String, id: String, file: String, start: UInt64, end: UInt64) throws  -> Data
     
     func files(db: String, id: String) throws  -> String
+    
+    /**
+     * Messages that others send to whoever uses this database right now. `App::documents` sends them.
+     */
+    func followLive(db: String, key: String?, listener: LiveListener) throws  -> ServerSubscription
     
     /**
      * Tells when it is time for `sync`: something is new on the server, or the connection is back.
@@ -1402,6 +1618,11 @@ public protocol MindooProtocol: AnyObject, Sendable {
     func text(db: String, id: String, field: String) throws  -> String?
     
     func undeleteDoc(db: String, id: String) throws 
+    
+    /**
+     * For many documents: a JSON list of their ids. Returns the same as `change_docs`.
+     */
+    func undeleteDocs(db: String, ids: String) throws  -> String
     
     /**
      * Sets these fields and leaves the others alone. `null` takes one away.
@@ -1628,6 +1849,20 @@ open func changeDoc(db: String, id: String, update: String)throws   {try rustCal
         FfiConverterString.lower(update),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * The same for many documents, with few writes: `[{ "id": .., "update": .. }]`. Returns `{ "changed": .., "skipped": .. }`.
+     */
+open func changeDocs(db: String, updates: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_change_docs(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterString.lower(updates),uniffiCallStatus
+    )
+})
 }
     
     /**
@@ -1958,6 +2193,21 @@ open func files(db: String, id: String)throws  -> String  {
             self.uniffiCloneHandle(),
         FfiConverterString.lower(db),
         FfiConverterString.lower(id),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Messages that others send to whoever uses this database right now. `App::documents` sends them.
+     */
+open func followLive(db: String, key: String?, listener: LiveListener)throws  -> ServerSubscription  {
+    return try  FfiConverterTypeServerSubscription_lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_follow_live(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterOptionString.lower(key),
+        FfiConverterTypeLiveListener_lower(listener),uniffiCallStatus
     )
 })
 }
@@ -2328,6 +2578,20 @@ open func undeleteDoc(db: String, id: String)throws   {try rustCallWithError(Ffi
         FfiConverterString.lower(id),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * For many documents: a JSON list of their ids. Returns the same as `change_docs`.
+     */
+open func undeleteDocs(db: String, ids: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeMindooError_lift) {
+        uniffiCallStatus in
+    uniffi_mindoodb_ffi_fn_method_mindoo_undelete_docs(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(db),
+        FfiConverterString.lower(ids),uniffiCallStatus
+    )
+})
 }
     
     /**
@@ -3537,7 +3801,16 @@ enum MindooError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
-    case Failed(reason: String
+    case Failed(reason: String, 
+        /**
+         * One of `ErrorKind`, by its name in the core.
+         */kindName: String, 
+        /**
+         * Seconds the server wants to be left alone.
+         */wait: Double?, 
+        /**
+         * Wrong PINs that are left.
+         */attemptsLeft: UInt32?, isLocked: Bool
     )
 
     
@@ -3546,7 +3819,8 @@ enum MindooError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     public var errorDescription: String? {
-        String(reflecting: self)
+        guard case .Failed(let reason, _, _, _, _) = self else { return nil }
+        return reason
     }
     
 }
@@ -3569,7 +3843,11 @@ public struct FfiConverterTypeMindooError: FfiConverterRustBuffer {
 
         
         case 1: return .Failed(
-            reason: try FfiConverterString.read(from: &buf)
+            reason: try FfiConverterString.read(from: &buf), 
+            kindName: try FfiConverterString.read(from: &buf), 
+            wait: try FfiConverterOptionDouble.read(from: &buf), 
+            attemptsLeft: try FfiConverterOptionUInt32.read(from: &buf), 
+            isLocked: try FfiConverterBool.read(from: &buf)
             )
 
          default: throw UniffiInternalError.unexpectedEnumCase
@@ -3583,9 +3861,13 @@ public struct FfiConverterTypeMindooError: FfiConverterRustBuffer {
 
         
         
-        case let .Failed(reason):
+        case let .Failed(reason,kindName,wait,attemptsLeft,isLocked):
             writeInt(&buf, Int32(1))
             FfiConverterString.write(reason, into: &buf)
+            FfiConverterString.write(kindName, into: &buf)
+            FfiConverterOptionDouble.write(wait, into: &buf)
+            FfiConverterOptionUInt32.write(attemptsLeft, into: &buf)
+            FfiConverterBool.write(isLocked, into: &buf)
             
         }
     }
@@ -3797,6 +4079,30 @@ fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterUInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = Double?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDouble.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDouble.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -4237,6 +4543,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_filewriter_write() != 3741) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_livelistener_heard() != 39395) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_add_file() != 53593) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -4259,6 +4568,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_change_doc() != 8839) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_change_docs() != 9121) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_change_password() != 26219) {
@@ -4334,6 +4646,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_files() != 41256) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_follow_live() != 3640) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_follow_server() != 30513) {
@@ -4426,6 +4741,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_undelete_doc() != 19243) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_mindoodb_ffi_checksum_method_mindoo_undelete_docs() != 57981) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_mindoodb_ffi_checksum_method_mindoo_update_doc() != 14370) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -4464,6 +4782,7 @@ private let initializationResult: InitializationResult = {
     }
 
     uniffiCallbackInitChangeListener()
+    uniffiCallbackInitLiveListener()
     uniffiCallbackInitSyncListener()
     return InitializationResult.ok
 }()

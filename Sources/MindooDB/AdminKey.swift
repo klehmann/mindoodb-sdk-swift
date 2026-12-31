@@ -71,6 +71,32 @@ public struct AdminKey: Sendable {
     /// Asks the other devices of the person to open the key here. They show the `reason`. After a `sync` there and one
     /// here, `state` has the answer. Nobody answers after ten minutes.
     public func ask(_ reason: String) async throws { try await core.order(ManageRequest(do: "askForAdminKey", reason: reason)) }
+    /// The same, and waits for the answer, for at most `timeout`: after ten minutes nobody can answer any more. No `sync` is
+    /// needed here. `access` is `.open` if the person agreed, `.refused` if not, and `.asked` if nobody has answered. The
+    /// other device has to learn of it, see `requests`.
+    public func askAndWait(_ reason: String, timeout: Duration = .seconds(600)) async throws -> AdminKeyState {
+        try await core.order(ManageRequest(do: "askForAdminKey", reason: reason, waits: true))
+        let looks = AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1)) { look in
+            // Without a server the answer comes directly from the other device.
+            let news = Task { for try await _ in changes({ try core.followServer(listener: $0) }) { look.yield() } }
+            let clock = Task {
+                let end = ContinuousClock.now + timeout
+                while true {
+                    look.yield()
+                    let left = end - ContinuousClock.now
+                    if left <= .zero { return look.finish() }
+                    try await Task.sleep(for: min(left, .seconds(10)))
+                }
+            }
+            look.onTermination = { _ in news.cancel(); clock.cancel() }
+        }
+        for await _ in looks {
+            let state: AdminKeyState = try await core.manage(ManageRequest(do: "adminAnswer"))
+            if state.access != .asked { return state }
+        }
+        try Task.checkCancellation()
+        return try await state()
+    }
     /// Opens the key with the code of the sheet.
     public func open(_ code: String) async throws { try await core.order(ManageRequest(do: "openAdminKey", code: code)) }
     /// Before the five minutes are over.

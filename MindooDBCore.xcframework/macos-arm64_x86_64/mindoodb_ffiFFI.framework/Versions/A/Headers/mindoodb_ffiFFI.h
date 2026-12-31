@@ -250,6 +250,13 @@ typedef void (*UniffiCallbackInterfaceChangeListenerMethod0)(uint64_t, void* _No
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_LIVE_LISTENER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_LIVE_LISTENER_METHOD0
+typedef void (*UniffiCallbackInterfaceLiveListenerMethod0)(uint64_t, RustBuffer, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_SYNC_LISTENER_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_SYNC_LISTENER_METHOD0
 typedef void (*UniffiCallbackInterfaceSyncListenerMethod0)(uint64_t, RustBuffer, void* _Nonnull, 
@@ -264,6 +271,15 @@ typedef struct UniffiVTableCallbackInterfaceChangeListener {
     UniffiCallbackInterfaceClone _Nonnull uniffiClone;
     UniffiCallbackInterfaceChangeListenerMethod0 _Nonnull changed;
 } UniffiVTableCallbackInterfaceChangeListener;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_LIVE_LISTENER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_LIVE_LISTENER
+typedef struct UniffiVTableCallbackInterfaceLiveListener {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceLiveListenerMethod0 _Nonnull heard;
+} UniffiVTableCallbackInterfaceLiveListener;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_SYNC_LISTENER
@@ -340,6 +356,26 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_filewriter_finish(uint64_t ptr, RustCal
 void uniffi_mindoodb_ffi_fn_method_filewriter_write(uint64_t ptr, RustBuffer bytes, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_CLONE_LIVELISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_CLONE_LIVELISTENER
+uint64_t uniffi_mindoodb_ffi_fn_clone_livelistener(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FREE_LIVELISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_FREE_LIVELISTENER
+void uniffi_mindoodb_ffi_fn_free_livelistener(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_INIT_CALLBACK_VTABLE_LIVELISTENER
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_INIT_CALLBACK_VTABLE_LIVELISTENER
+void uniffi_mindoodb_ffi_fn_init_callback_vtable_livelistener(const UniffiVTableCallbackInterfaceLiveListener* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_LIVELISTENER_HEARD
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_LIVELISTENER_HEARD
+void uniffi_mindoodb_ffi_fn_method_livelistener_heard(uint64_t ptr, RustBuffer message, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_CLONE_MINDOO
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_CLONE_MINDOO
 uint64_t uniffi_mindoodb_ffi_fn_clone_mindoo(uint64_t handle, RustCallStatus *_Nonnull out_status
@@ -398,6 +434,11 @@ void uniffi_mindoodb_ffi_fn_method_mindoo_cancel_sync(uint64_t ptr, RustCallStat
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGE_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGE_DOC
 void uniffi_mindoodb_ffi_fn_method_mindoo_change_doc(uint64_t ptr, RustBuffer db, RustBuffer id, RustBuffer update, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGE_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGE_DOCS
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_change_docs(uint64_t ptr, RustBuffer db, RustBuffer updates, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_CHANGE_PASSWORD
@@ -523,6 +564,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_file_range(uint64_t ptr, RustBuf
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_FILES
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_FILES
 RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_files(uint64_t ptr, RustBuffer db, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_FOLLOW_LIVE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_FOLLOW_LIVE
+uint64_t uniffi_mindoodb_ffi_fn_method_mindoo_follow_live(uint64_t ptr, RustBuffer db, RustBuffer key, uint64_t listener, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_FOLLOW_SERVER
@@ -673,6 +719,11 @@ RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_text(uint64_t ptr, RustBuffer db
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_UNDELETE_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_UNDELETE_DOC
 void uniffi_mindoodb_ffi_fn_method_mindoo_undelete_doc(uint64_t ptr, RustBuffer db, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_UNDELETE_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_UNDELETE_DOCS
+RustBuffer uniffi_mindoodb_ffi_fn_method_mindoo_undelete_docs(uint64_t ptr, RustBuffer db, RustBuffer ids, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_FN_METHOD_MINDOO_UPDATE_DOC
@@ -1198,6 +1249,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_filewriter_write(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_LIVELISTENER_HEARD
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_LIVELISTENER_HEARD
+uint16_t uniffi_mindoodb_ffi_checksum_method_livelistener_heard(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_ADD_FILE
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_ADD_FILE
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_add_file(void
@@ -1243,6 +1300,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_cancel_sync(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGE_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGE_DOC
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_change_doc(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGE_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_CHANGE_DOCS
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_change_docs(void
     
 );
 #endif
@@ -1393,6 +1456,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_file_range(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_FILES
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_FILES
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_files(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_FOLLOW_LIVE
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_FOLLOW_LIVE
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_follow_live(void
     
 );
 #endif
@@ -1573,6 +1642,12 @@ uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_text(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_UNDELETE_DOC
 #define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_UNDELETE_DOC
 uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_undelete_doc(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_UNDELETE_DOCS
+#define UNIFFI_FFIDEF_UNIFFI_MINDOODB_FFI_CHECKSUM_METHOD_MINDOO_UNDELETE_DOCS
+uint16_t uniffi_mindoodb_ffi_checksum_method_mindoo_undelete_docs(void
     
 );
 #endif

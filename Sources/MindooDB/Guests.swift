@@ -69,6 +69,7 @@ public struct GuestRefused: Error, LocalizedError, Decodable, Sendable {
     public let message: String
     public let isLocked: Bool
     public let attemptsLeft: Int?
+    public var kind: ErrorKind { .linkRefused }
     public var errorDescription: String? { message }
 }
 
